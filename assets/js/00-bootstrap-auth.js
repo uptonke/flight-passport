@@ -1,14 +1,13 @@
 // 🌍 Globals & Framer Motion Setup
 const MAPBOX_TOKEN = 'pk.eyJ1IjoidXB0b25rZSIsImEiOiJjbW5sNnNwajAxNnY2MnJvZ3kzcDNqN2NlIn0.oriWVIXM8Oy80ZExDHSJUA';
-mapboxgl.accessToken = MAPBOX_TOKEN; 
 const SUPABASE_URL = 'https://fzhwircbxlawfhjxeupa.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_IaJxwCHvTqPTHvzBhApEgg_F4lMlK70';
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let airportDB = {}; 
 let editingFlightId = null;
 let currentYearFilter = 'ALL';
-let animationState = { startTime: 0, planes: [], isRunning: false };
+const animationState = { planes: [], frame: null };
 let isAppInitialized = false;
 let isGlobe = true;
 let isNightMode = false;
@@ -18,14 +17,48 @@ let cinematicMode = false;
 let followedPlaneObj = null;
 let cinematicCamera = { lng: 0, lat: 0, bearing: 0, pitch: 0, zoom: 0 };
 
-// Auth & Session
+const scriptLoads = new Map();
+
+function loadScript(url) {
+    if (scriptLoads.has(url)) return scriptLoads.get(url);
+    const script = document.createElement('script');
+    script.src = url;
+    const promise = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('套件載入逾時')), 12000);
+        script.onload = () => { clearTimeout(timeout); resolve(); };
+        script.onerror = () => { clearTimeout(timeout); reject(new Error('套件載入失敗')); };
+        document.head.append(script);
+    }).catch(error => {
+        scriptLoads.delete(url);
+        script.remove();
+        throw error;
+    });
+    scriptLoads.set(url, promise);
+    return promise;
+}
+
+function escapeHtml(value) {
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
+}
+
+function showLoginError(message) {
+    const error = document.getElementById('login-error');
+    error.textContent = message;
+    error.classList.remove('hidden');
+}
+
 async function checkAuth() {
-    const { data: { session }, error } = await supabaseClient.auth.getSession();
-    if (session) {
-        hideLoginOverlay();
-        initApp();
-    } else {
-        document.getElementById('login-overlay').style.display = 'flex';
+    try {
+        if (!supabaseClient) throw new Error('登入套件載入失敗，請重新整理頁面。');
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error) throw error;
+        if (data.session) {
+            hideLoginOverlay();
+            initApp();
+        }
+    } catch (error) {
+        showLoginError(error.message);
     }
 }
 
@@ -34,20 +67,21 @@ async function handleLogin(e) {
     const email = document.getElementById('login-email').value;
     const password = document.getElementById('login-password').value;
     const btn = document.getElementById('login-btn');
-    const errorDiv = document.getElementById('login-error');
-
+    if (btn.disabled) return;
+    btn.disabled = true;
     btn.innerText = 'AUTHENTICATING...';
-    errorDiv.classList.add('hidden');
-
-    const { data, error } = await supabaseClient.auth.signInWithPassword({ email: email, password: password });
-
-    if (error) {
-        errorDiv.innerText = 'Access Denied: ' + error.message;
-        errorDiv.classList.remove('hidden');
-        btn.innerText = 'LOGIN 登入';
-    } else {
+    document.getElementById('login-error').classList.add('hidden');
+    try {
+        if (!supabaseClient) throw new Error('登入套件載入失敗，請重新整理頁面。');
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
         hideLoginOverlay();
         initApp();
+    } catch (error) {
+        showLoginError(error.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerText = 'LOGIN 登入';
     }
 }
 
@@ -64,13 +98,6 @@ function hideLoginOverlay() {
 
 document.addEventListener('DOMContentLoaded', checkAuth);
 
-// Framer Motion
-let animate, stagger, spring;
-import("https://cdn.jsdelivr.net/npm/motion@11.11.13/+esm").then(module => {
-    animate = module.animate; stagger = module.stagger; spring = module.spring;
-}).catch(e => {
-    console.warn("動畫引擎載入失敗，使用降級模式");
-});
 
 const airlineDB = {
     'BR': '長榮航空 EVA Air', 'CI': '中華航空 China Airlines', 'JX': '星宇航空 STARLUX', 
@@ -186,8 +213,4 @@ const airlineColors = {
     'EY': '#B89D5E'  // 阿提哈德沙漠金
 };
 let flightsState = [];
-const setFlights = (newData) => {
-    flightsState = newData;
-    triggerReactRender();
-};
 

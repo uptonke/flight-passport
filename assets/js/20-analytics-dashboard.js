@@ -1,141 +1,133 @@
 function calculateStats(flights) {
-    let stats = {
-        totalKm: 0, totalHours: 0, completedFlights: 0, domCount: 0, intCount: 0, longCount: 0,
+    const frequency = () => Object.create(null);
+    const stats = {
+        totalKm: 0, totalHours: 0, completedFlights: flights.length, domCount: 0, intCount: 0, longCount: 0,
+        pendingDistances: 0, missingDistances: 0,
         shortest: { route: '', dist: Infinity }, longest: { route: '', dist: -Infinity },
-        freq: { airports: {}, airlines: {}, airlinesDist: {}, routes: {}, directedRoutes: {}, aircrafts: {}, aircraftsDist: {} },
-        undirectedRouteDistances: {}, observedDirectedRoutes: new Set(),
-        seatStats: { class: { 'Economy': 0, 'Premium Economy': 0, 'Business': 0, 'First Class': 0 }, type: { 'Window': 0, 'Middle': 0, 'Aisle': 0 }, exitRows: 0, validClasses: 0, validTypes: 0 },
-        yearlyDist: {}, monthlyCount: new Array(12).fill(0), takeoffStats: new Array(24).fill(0), landingStats: new Array(24).fill(0),
-        timeline: [], tripsCount: 0, timezonesCrossed: 0,
-        airportStats: {}, airportFlightsInfo: {} 
+        freq: { airports: frequency(), airlines: frequency(), airlinesDist: frequency(), routes: frequency(), directedRoutes: frequency(), aircrafts: frequency(), aircraftsDist: frequency() },
+        undirectedRouteDistances: {}, seatStats: {
+            class: frequency(), type: frequency(), exitRows: 0,
+        },
+        yearlyDist: {}, monthlyCount: Array(12).fill(0), takeoffStats: Array(24).fill(0), landingStats: Array(24).fill(0),
+        timeline: [], tripsCount: 0, timezonesCrossed: 0, airportStats: {}, airportFlightsInfo: {},
     };
+    const departure = flight => (flight.flight_date || '') + 'T' + (flight.takeoff_time || '00:00');
+    const sorted = [...flights].sort((a, b) => departure(a).localeCompare(departure(b)) || a.id - b.id);
+    stats.tripsCount = new Set(sorted.map(f => f.flight_date).filter(Boolean)).size;
 
-    const validFlights = flights.filter(f => f.origin_code && f.dest_code && airportDB[f.origin_code] && airportDB[f.dest_code]);
-    stats.timeline = [...validFlights].sort((a, b) => {
-        const dateA = new Date(`${a.flight_date || '1970-01-01'}T${a.takeoff_time || '00:00'}:00`).getTime();
-        const dateB = new Date(`${b.flight_date || '1970-01-01'}T${b.takeoff_time || '00:00'}:00`).getTime();
-        return dateA - dateB; 
-    });
+    for (const f of sorted) {
+        const orig = airportDB[f.origin_code];
+        const dest = airportDB[f.dest_code];
+        const route = f.routePending ? { parts: [], distance: null } : getFlightRoute(f);
+        const dist = route.distance;
+        const routeName = f.origin_code + ' ✈️ ' + f.dest_code;
+        const routeKey = [f.origin_code, f.dest_code].sort().join('-');
+        const directedKey = f.origin_code + '-' + f.dest_code;
+        const airline = f.airline?.trim();
+        const aircraft = f.aircraft_type?.trim().toUpperCase();
 
-    stats.tripsCount = new Set(stats.timeline.filter(f => f.flight_date).map(f => f.flight_date)).size;
-
-    stats.timeline.forEach((f, i) => {
-        const orig = airportDB[f.origin_code], dest = airportDB[f.dest_code];
-        f.distance ||= turf.distance(orig.coords, dest.coords, {units: 'kilometers'});
-        const dist = f.distance, routeName = `${f.origin_code} ✈️ ${f.dest_code}`;
-        const routeKey = [f.origin_code, f.dest_code].sort().join('-'); 
-        const directedRouteKey = `${f.origin_code}-${f.dest_code}`;     
-        stats.undirectedRouteDistances[routeKey] = Math.round(dist);
-        
-        stats.totalKm += dist; stats.completedFlights++;
-        if(f.flight_hours) stats.totalHours += parseFloat(f.flight_hours);
-        if(orig.country === dest.country) stats.domCount++; else stats.intCount++;
-        if(dist >= 4000) stats.longCount++;
-        if(dist < stats.shortest.dist) stats.shortest = { route: routeName, dist: dist };
-        if(dist > stats.longest.dist) stats.longest = { route: routeName, dist: dist };
-        
-        stats.freq.airports[f.origin_code] = (stats.freq.airports[f.origin_code]||0)+1; stats.freq.airports[f.dest_code] = (stats.freq.airports[f.dest_code]||0)+1;
-        stats.freq.routes[routeKey] = (stats.freq.routes[routeKey]||0)+1; 
-        stats.freq.directedRoutes[directedRouteKey] = (stats.freq.directedRoutes[directedRouteKey]||0)+1; 
-        if(f.airline) stats.freq.airlines[f.airline] = (stats.freq.airlines[f.airline]||0)+1;
-        if(f.airline) stats.freq.airlinesDist[f.airline] = (stats.freq.airlinesDist[f.airline]||0) + Math.round(dist);
-        if(f.aircraft_type) {
-             let cleanType = f.aircraft_type.trim().toUpperCase();
-              stats.freq.aircrafts[cleanType] = (stats.freq.aircrafts[cleanType]||0)+1;
-             stats.freq.aircraftsDist[cleanType] = (stats.freq.aircraftsDist[cleanType]||0) + Math.round(dist);
+        if (f.routePending) stats.pendingDistances++;
+        else if (dist === null) stats.missingDistances++;
+        else {
+            stats.totalKm += dist;
+            if (dist >= 4000) stats.longCount++;
+            if (dist < stats.shortest.dist) stats.shortest = { route: routeName, dist };
+            if (dist > stats.longest.dist) stats.longest = { route: routeName, dist };
+            stats.undirectedRouteDistances[routeKey] = Math.round(dist);
+            if (airline) stats.freq.airlinesDist[airline] = (stats.freq.airlinesDist[airline] || 0) + Math.round(dist);
+            if (aircraft) stats.freq.aircraftsDist[aircraft] = (stats.freq.aircraftsDist[aircraft] || 0) + Math.round(dist);
+        }
+        const hours = Number(f.flight_hours);
+        if (Number.isFinite(hours) && hours > 0) stats.totalHours += hours;
+        if (orig?.country && dest?.country) {
+            if (orig.country === dest.country) stats.domCount++;
+            else stats.intCount++;
+        }
+        if (isRoutePosition(orig?.coords) && isRoutePosition(dest?.coords)) {
+            const delta = Math.abs(orig.coords[0] - dest.coords[0]);
+            stats.timezonesCrossed += Math.round(Math.min(delta, 360 - delta) / 15);
         }
 
-        if(f.seat_class) { stats.seatStats.class[f.seat_class] = (stats.seatStats.class[f.seat_class] || 0) + 1; stats.seatStats.validClasses++; }
-        if(f.seat_type) { stats.seatStats.type[f.seat_type] = (stats.seatStats.type[f.seat_type] || 0) + 1; stats.seatStats.validTypes++; }
-        if(f.is_exit_row) stats.seatStats.exitRows++;
-        
-        if(f.flight_date) {
-            const y = f.flight_date.substring(0,4), m = parseInt(f.flight_date.substring(5,7)) - 1;
-            stats.yearlyDist[y] = (stats.yearlyDist[y] || 0) + dist; stats.monthlyCount[m]++;
+        stats.freq.routes[routeKey] = (stats.freq.routes[routeKey] || 0) + 1;
+        stats.freq.directedRoutes[directedKey] = (stats.freq.directedRoutes[directedKey] || 0) + 1;
+        if (airline) stats.freq.airlines[airline] = (stats.freq.airlines[airline] || 0) + 1;
+        if (aircraft) stats.freq.aircrafts[aircraft] = (stats.freq.aircrafts[aircraft] || 0) + 1;
+        if (f.seat_class) stats.seatStats.class[f.seat_class] = (stats.seatStats.class[f.seat_class] || 0) + 1;
+        if (f.seat_type) stats.seatStats.type[f.seat_type] = (stats.seatStats.type[f.seat_type] || 0) + 1;
+        if (f.is_exit_row) stats.seatStats.exitRows++;
+
+        if (f.flight_date) {
+            const year = f.flight_date.slice(0, 4);
+            const month = Number(f.flight_date.slice(5, 7)) - 1;
+            if (month >= 0 && month < 12) stats.monthlyCount[month]++;
+            stats.yearlyDist[year] = (stats.yearlyDist[year] || 0) + (dist ?? 0);
         }
-        if(f.takeoff_time) { let h = parseInt(f.takeoff_time.split(':')[0]); if(!isNaN(h)) stats.takeoffStats[h]++; }
-        if(f.landing_time) { let h = parseInt(f.landing_time.split(':')[0]); if(!isNaN(h)) stats.landingStats[h]++; }
-
-        if(!stats.airportStats[f.origin_code]) stats.airportStats[f.origin_code] = { dep: 0, arr: 0, routes: {}, total: 0 };
-        if(!stats.airportStats[f.dest_code]) stats.airportStats[f.dest_code] = { dep: 0, arr: 0, routes: {}, total: 0 };
-        stats.airportStats[f.origin_code].dep++; stats.airportStats[f.origin_code].total++; stats.airportStats[f.origin_code].routes[f.dest_code] = (stats.airportStats[f.origin_code].routes[f.dest_code] || 0) + 1;
-        stats.airportStats[f.dest_code].arr++; stats.airportStats[f.dest_code].total++; stats.airportStats[f.dest_code].routes[f.origin_code] = (stats.airportStats[f.dest_code].routes[f.origin_code] || 0) + 1;
-
-        if(!stats.airportFlightsInfo[f.origin_code]) stats.airportFlightsInfo[f.origin_code] = [];
-        if(!stats.airportFlightsInfo[f.dest_code]) stats.airportFlightsInfo[f.dest_code] = [];
-        const infoStr = `${f.flight_date||''} ${f.airline||''}${f.flight_number||''} ${f.origin_code}✈️${f.dest_code}`;
-        stats.airportFlightsInfo[f.origin_code].push(infoStr); stats.airportFlightsInfo[f.dest_code].push(infoStr);
-
-        stats.timezonesCrossed += Math.round(Math.abs(orig.coords[0] - dest.coords[0]) / 15);
-
-        if (f.route_geojson && f.route_geojson.coordinates) {
-            const cleanCoords = f.route_geojson.coordinates.filter(c => c && c[0] != null && c[1] != null && !isNaN(c[0]) && !isNaN(c[1]));
-            
-            if (cleanCoords.length > 1) {
-                f.routeCoords = cleanCoords;
-                f.route_geojson.coordinates = cleanCoords; 
-                try {
-                    f.distance = turf.length(f.route_geojson, {units: 'kilometers'});
-                } catch (e) {
-                    f.distance = turf.distance(orig.coords, dest.coords, {units: 'kilometers'});
-                }
-            } else {
-                f.routeCoords = null; 
-            }
-        } else {
-            f.routeCoords = null;
+        for (const [time, counts] of [[f.takeoff_time, stats.takeoffStats], [f.landing_time, stats.landingStats]]) {
+            const hour = Number(time?.split(':')[0]);
+            if (Number.isInteger(hour) && hour >= 0 && hour < 24) counts[hour]++;
         }
 
-        if (!f.routeCoords) {
-            const route = turf.greatCircle(orig.coords, dest.coords); 
-            const lineDistance = turf.length(route);
-            const maxHeight = Math.min(lineDistance * 200, 2000000); 
-            const arcCoords = [];
-            for (let d = 0; d <= lineDistance; d += lineDistance / 250) {
-                let pt = turf.along(route, d).geometry.coordinates; 
-                let h = Math.sin((d / lineDistance) * Math.PI) * maxHeight;
-                arcCoords.push([pt[0], pt[1], h]); 
-            }
-            arcCoords.push([dest.coords[0], dest.coords[1], 0]); 
-            f.routeCoords = arcCoords;
+        const historyEntry = [f.flight_date, (f.airline || '') + (f.flight_number || ''), routeName].filter(Boolean).join(' ');
+        for (const [code, direction, other] of [[f.origin_code, 'dep', f.dest_code], [f.dest_code, 'arr', f.origin_code]]) {
+            if (!code) continue;
+            stats.freq.airports[code] = (stats.freq.airports[code] || 0) + 1;
+            const airport = stats.airportStats[code] ??= { dep: 0, arr: 0, routes: {}, total: 0 };
+            airport[direction]++;
+            airport.total++;
+            airport.routes[other] = (airport.routes[other] || 0) + 1;
+            (stats.airportFlightsInfo[code] ??= []).push(historyEntry);
         }
-        f.routeColor = getRouteColor(stats.freq.routes[routeKey] || 1);
-    });
-
-    const uniqueDirectedRoutes = Object.keys(stats.freq.directedRoutes).length;
-    stats.repeatedRoutePct = stats.completedFlights > 0 ? ((stats.completedFlights - uniqueDirectedRoutes) / stats.completedFlights * 100).toFixed(1) : 0;
-    
-    const flightYears = Object.keys(stats.yearlyDist).map(Number);
-    if (flightYears.length > 0) {
-        const span = Math.max(...flightYears) - Math.min(...flightYears) + 1;
-        stats.avgFlightsPerYear = (stats.completedFlights / span).toFixed(1);
-    } else {
-        stats.avgFlightsPerYear = 0;
+        stats.timeline.push({ ...f, distance: dist, routeParts: route.parts, routeColor: getRouteColor(stats.freq.routes[routeKey]) });
     }
 
-    Object.entries(stats.airportStats).sort((a, b) => b[1].total - a[1].total).forEach((entry, idx) => { entry[1].rank = idx + 1; });
+    const uniqueDirectedRoutes = Object.keys(stats.freq.directedRoutes).length;
+    stats.repeatedRoutePct = stats.completedFlights ? ((stats.completedFlights - uniqueDirectedRoutes) / stats.completedFlights * 100).toFixed(1) : 0;
+    const years = Object.keys(stats.yearlyDist).map(Number);
+    const span = years.length ? Math.max(...years) - Math.min(...years) + 1 : 0;
+    stats.avgFlightsPerYear = span ? (stats.completedFlights / span).toFixed(1) : 0;
+    Object.values(stats.airportStats).sort((a, b) => b.total - a.total).forEach((airport, i) => { airport.rank = i + 1; });
     return stats;
 }
 
-function getRouteColor(c) { return c===1?'#facc15':c===2?'#3b82f6':c===3?'#22c55e':c===4?'#ffffff':c===5?'#ef4444':c===6?'#f97316':'#ffffff'; }
-function getAirlineLogoUrl(code) { return (!code || code.length !== 2) ? null : `https://images.kiwi.com/airlines/64/${code.toUpperCase()}.png`; }
-function formatTimeString(hrs) { if(!hrs) return '0h 0m'; const h = Math.floor(hrs); return `${h}h ${Math.round((hrs - h) * 60)}m`; }
+function getRouteColor(count) {
+    return ['#facc15', '#3b82f6', '#22c55e', '#ffffff', '#ef4444', '#f97316'][count - 1] || '#ffffff';
+}
+
+function getAirlineLogoUrl(code) {
+    return /^[A-Z0-9]{2}$/i.test(code || '') ? 'https://images.kiwi.com/airlines/64/' + code.toUpperCase() + '.png' : null;
+}
+
+function formatTimeString(hours) {
+    const minutes = Math.round(Number(hours || 0) * 60);
+    return Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm';
+}
+
+let lastFlightStats = null;
+
+function filteredFlights() {
+    return currentYearFilter === 'ALL'
+        ? flightsState
+        : flightsState.filter(f => f.flight_date?.startsWith(currentYearFilter));
+}
 
 function triggerReactRender() {
-    let filtered = flightsState.filter(f => (currentYearFilter === 'ALL' || (f.flight_date && f.flight_date.startsWith(currentYearFilter))));
-    const stats = calculateStats(filtered);
-    
+    const rows = filteredFlights().map(f => ({
+        ...f,
+        route_geojson: flightTracks.get(f.id),
+        routePending: !window.turf || !flightTracks.has(f.id),
+    }));
+    lastFlightStats = calculateStats(rows);
     renderFilters();
-    renderDashboard(stats);
-    renderFlightList(stats.timeline);
-    renderChartsAndLists(stats);
-    renderMapFeatures(stats);
+    renderDashboard(lastFlightStats);
+    renderFlightList(lastFlightStats.timeline);
+    if (!document.getElementById('passportModal').classList.contains('hidden')) renderChartsAndLists(lastFlightStats);
+    renderMapFeatures(lastFlightStats);
 }
 
 function renderFilters() {
     const years = new Set();
     flightsState.forEach(f => {
-        if (f.flight_date) years.add(f.flight_date.substring(0, 4));
+        if (/^\d{4}-/.test(f.flight_date)) years.add(f.flight_date.substring(0, 4));
     });
 
     let html = `
@@ -154,7 +146,10 @@ function renderFilters() {
 
     document.getElementById('year-filters').innerHTML = html;
 }
-window.filterByYear = (y) => { currentYearFilter = y; triggerReactRender(); }
+window.filterByYear = (year) => {
+    currentYearFilter = year;
+    refreshFlightView();
+};
 
 function renderDashboard(stats) {
     const setTxt = (id, txt) => {
@@ -162,7 +157,9 @@ function renderDashboard(stats) {
         if (e) e.innerText = txt;
     };
 
-    setTxt('stat-dist', Math.round(stats.totalKm).toLocaleString());
+    const distanceReady = !stats.pendingDistances;
+    const totalKm = distanceReady ? Math.round(stats.totalKm).toLocaleString() : '—';
+    setTxt('stat-dist', totalKm);
     setTxt('stat-flights', stats.completedFlights);
     setTxt('stat-trips', stats.tripsCount);
 
@@ -172,7 +169,7 @@ function renderDashboard(stats) {
     setTxt('pp-long-route', '--');
     setTxt('pp-long-dist', '--');
 
-    if (stats.completedFlights > 0) {
+    if (distanceReady && Number.isFinite(stats.longest.dist)) {
         setTxt('sb-long-route', `${stats.longest.route} (${Math.round(stats.longest.dist)}km)`);
         if (document.getElementById('pp-short-route')) setTxt('pp-short-route', stats.shortest.route);
         if (document.getElementById('pp-short-dist')) setTxt('pp-short-dist', `${Math.round(stats.shortest.dist).toLocaleString()} km`);
@@ -180,21 +177,22 @@ function renderDashboard(stats) {
         if (document.getElementById('pp-long-dist')) setTxt('pp-long-dist', `${Math.round(stats.longest.dist).toLocaleString()} km`);
     }
 
-    setTxt('pp-dist', Math.round(stats.totalKm).toLocaleString());
-    setTxt('pp-earth', (stats.totalKm / 40075).toFixed(1));
-    setTxt('pp-moon', (stats.totalKm / 384400).toFixed(2));
+    setTxt('pp-dist', totalKm);
+    setTxt('pp-earth', distanceReady ? (stats.totalKm / 40075).toFixed(1) : '—');
+    setTxt('pp-moon', distanceReady ? (stats.totalKm / 384400).toFixed(2) : '—');
 
     const eBar = document.getElementById('pp-earth-bar');
-    if (eBar) eBar.style.width = `${Math.min((stats.totalKm / 40075) * 100, 100)}%`;
+    if (eBar) eBar.style.width = `${distanceReady ? Math.min((stats.totalKm / 40075) * 100, 100) : 0}%`;
 
     const mBar = document.getElementById('pp-moon-bar');
-    if (mBar) mBar.style.width = `${Math.min((stats.totalKm / 384400) * 100, 100)}%`;
+    if (mBar) mBar.style.width = `${distanceReady ? Math.min((stats.totalKm / 384400) * 100, 100) : 0}%`;
 
     const avg = stats.completedFlights ? (stats.totalHours / stats.completedFlights) : 0;
 
     const timeMain = document.getElementById('pp-time-main');
     if (timeMain) {
-        timeMain.innerHTML = `${Math.floor(stats.totalHours)}<span class="text-2xl text-gray-500">h</span> ${Math.round((stats.totalHours - Math.floor(stats.totalHours)) * 60)}<span class="text-2xl text-gray-500">m</span>`;
+        const totalMinutes = Math.round(stats.totalHours * 60);
+        timeMain.innerHTML = `${Math.floor(totalMinutes / 60)}<span class="text-2xl text-gray-500">h</span> ${totalMinutes % 60}<span class="text-2xl text-gray-500">m</span>`;
     }
 
     setTxt('pp-days', (stats.totalHours / 24).toFixed(1));
@@ -203,41 +201,44 @@ function renderDashboard(stats) {
     setTxt('pp-total-flights-box', stats.completedFlights);
     setTxt('pp-dom', stats.domCount);
     setTxt('pp-int', stats.intCount);
-    setTxt('pp-long', stats.longCount);
+    setTxt('pp-long', distanceReady ? stats.longCount : '—');
 
     setTxt('pp-rep-route', stats.repeatedRoutePct);
     setTxt('pp-avg-flights', stats.avgFlightsPerYear);
     setTxt('pp-timezones', stats.timezonesCrossed);
 }
 function renderFlightList(timeline) {
-    const countEl = document.getElementById('recent-log-count');
-    if (countEl) {
-        countEl.innerText = `${timeline.length} logs`;
-    }
-
+    document.getElementById('recent-log-count').textContent = timeline.length + ' logs';
     document.getElementById('flight-list').innerHTML = timeline.map((f, i) => {
-        const logo = getAirlineLogoUrl(f.airline); 
-        const display = f.airline ? (logo ? `<img src="${logo}" class="w-6 h-6 rounded-full object-contain bg-white/5 p-0.5 shrink-0">` : f.airline) : '';
+        const logo = getAirlineLogoUrl(f.airline);
+        const display = logo
+            ? '<img src="' + logo + '" alt="" loading="lazy" class="w-6 h-6 rounded-full object-contain bg-white/5 p-0.5 shrink-0">'
+            : escapeHtml(f.airline);
+        const distance = f.distance == null ? '—' : Math.round(f.distance) + ' km';
         return `
-            <div class="flight-card bg-white/5 p-3 rounded-xl mb-2 flex items-center gap-3 cursor-pointer opacity-0" onclick="window.focusFlightRoute('r-${i}', '${f.origin_code}', '${f.dest_code}')">
-                ${display} 
+            <div class="flight-card bg-white/5 p-3 rounded-xl mb-2 flex items-center gap-3 cursor-pointer" data-route="r-${i}">
+                ${display}
                 <div class="flex-1 min-w-0">
                     <div class="flex justify-between items-center mb-0.5">
-                        <span class="font-bold truncate">${f.origin_code} ✈️ ${f.dest_code}</span>
+                        <span class="font-bold truncate">${escapeHtml(f.origin_code)} ✈️ ${escapeHtml(f.dest_code)}</span>
                         <div class="flex items-center gap-1 shrink-0 ml-2">
-                            <span class="text-[10px] px-2 py-0.5 rounded-full border border-red-500/30 bg-red-500/10 text-red-300 font-bold mr-1">ID: ${f.id}</span>
-                            <span class="text-[10px] px-2 py-0.5 rounded-full border border-white/20 text-gray-300 mr-1">${f.flight_date ? f.flight_date.substring(0,4) : ''}</span>
-                            <button onclick="event.stopPropagation(); window.editFlight('${f.id}')" class="opacity-50 hover:opacity-100 text-xs ml-1">✏️</button>
-                            <button onclick="event.stopPropagation(); window.deleteFlightHandler('${f.id}')" class="opacity-50 hover:opacity-100 text-xs ml-1">🗑️</button>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full border border-red-500/30 bg-red-500/10 text-red-300 font-bold mr-1">ID: ${escapeHtml(f.id)}</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full border border-white/20 text-gray-300 mr-1">${escapeHtml(f.flight_date?.slice(0, 4))}</span>
+                            <button type="button" data-edit-flight="${escapeHtml(f.id)}" aria-label="編輯航班" class="opacity-50 hover:opacity-100 text-xs ml-1">✏️</button>
+                            <button type="button" data-delete-flight="${escapeHtml(f.id)}" aria-label="刪除航班" class="opacity-50 hover:opacity-100 text-xs ml-1">🗑️</button>
                         </div>
                     </div>
-                    <div class="text-[10px] text-gray-400 truncate">${[f.airline, f.flight_number].filter(Boolean).join(' ')} · ${formatTimeString(f.flight_hours)} · ${Math.round(f.distance)}km</div>
+                    <div class="text-[10px] text-gray-400 truncate">${escapeHtml([f.airline, f.flight_number].filter(Boolean).join(' '))} · ${formatTimeString(f.flight_hours)} · ${distance}</div>
                 </div>
             </div>`;
     }).join('');
-
-    if (animate && stagger) {
-        animate(".flight-card", { x: [-30, 0], opacity: [0, 1] }, { delay: stagger(0.05), duration: 0.4, easing: "ease-out" });
-    }
 }
 
+document.getElementById('flight-list').addEventListener('click', event => {
+    const edit = event.target.closest('[data-edit-flight]');
+    if (edit) return window.editFlight(edit.dataset.editFlight);
+    const remove = event.target.closest('[data-delete-flight]');
+    if (remove) return window.deleteFlightHandler(remove.dataset.deleteFlight);
+    const card = event.target.closest('[data-route]');
+    if (card) window.focusFlightRoute(card.dataset.route);
+});

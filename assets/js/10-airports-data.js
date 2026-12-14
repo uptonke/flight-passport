@@ -3,7 +3,7 @@ const manualAirportOverrides = { 'TPE': { city: '桃園 Taipei' }, 'TSA': { city
     'OKA': { city: '沖繩 Okinawa' }, 'CTS': { city: '札幌 Sapporo' }, 'KMJ': { city: '熊本 Kumamoto' }, 'FUK': { city: '福岡 Fukuoka' },
     'PEK': { city: '北京首都 Beijing' }, 'PVG': { city: '上海浦東 Shanghai' }, 'SHA': { city: '上海虹橋 Shanghai' },
     'HGH': { city: '杭州 Hangzhou' },
-    'TFU': { coords: [104.441284, 30.31252], name: 'Chengdu Tianfu International Airport', city: '成都天府 Chengdu', country: 'China' },
+    'TFU': { coords: [104.441284, 30.31252], name: 'Chengdu Tianfu International Airport', city: '成都天府 Chengdu', country: 'China', tz: 'Asia/Shanghai' },
     'CTU': { city: '成都雙流 Chengdu' }, 'XIY': { city: '西安 Xi an' },
     'SZX': { coords: [113.8115, 22.6393], city: '深圳 Shenzhen' }, 'LJG': { coords: [100.2464, 26.6714], city: '麗江 Lijiang' },
     'SIN': { city: '新加坡 Singapore' }, 'HKT': { city: '普吉島 Phuket' }, 'PEN': { city: '檳城 Penang' },
@@ -27,37 +27,35 @@ function applyManualAirportOverrides() {
 }
 
 async function loadGlobalAirports() {
-    const cachedDB = localStorage.getItem('airportDB_cache_v1');
-    if (cachedDB) {
-        try {
-            airportDB = JSON.parse(cachedDB);
-            applyManualAirportOverrides();
-            localStorage.setItem('airportDB_cache_v1', JSON.stringify(airportDB));
-            renderAirportOptions(); 
-            return;
-        } catch (e) {
-            console.warn('快取字典損毀，已清除並重新下載');
-            localStorage.removeItem('airportDB_cache_v1');
-        }
-    }
-    
+    const key = 'airportDB_cache_v2';
     try {
-        const res = await fetch('https://gist.githubusercontent.com/tdreyno/4278655/raw/7b0762c09b519f40397e4c3e100b097d861f5588/airports.json');
-        const data = await res.json();
-        data.forEach(a => { 
-            if (a.code) {
-                let code = a.code.toUpperCase();
-                airportDB[code] = { coords: [parseFloat(a.lon), parseFloat(a.lat)], name: a.name, city: a.city, country: a.country };
-            }
-        });
-        applyManualAirportOverrides();
-        localStorage.setItem('airportDB_cache_v1', JSON.stringify(airportDB));
-        renderAirportOptions();
-    } catch (e) {
-        console.error(e);
-        applyManualAirportOverrides();
-        renderAirportOptions();
+        const cached = JSON.parse(localStorage.getItem(key));
+        if (cached && typeof cached === 'object' && !Array.isArray(cached)) {
+            airportDB = cached;
+            applyManualAirportOverrides();
+            renderAirportOptions();
+            return;
+        }
+    } catch (error) {
+        console.warn('機場快取無法讀取', error);
     }
+
+    try {
+        const res = await fetch('https://gist.githubusercontent.com/tdreyno/4278655/raw/7b0762c09b519f40397e4c3e100b097d861f5588/airports.json', { signal: AbortSignal.timeout(12000) });
+        if (!res.ok) throw new Error('機場字典載入失敗');
+        const data = await res.json();
+        for (const a of data) {
+            if (!/^[A-Z0-9]{3}$/i.test(a.code)) continue;
+            airportDB[a.code.toUpperCase()] = { coords: [parseFloat(a.lon), parseFloat(a.lat)], name: a.name, city: a.city, country: a.country, tz: a.tz };
+        }
+        localStorage.setItem(key, JSON.stringify(airportDB));
+    } catch (error) {
+        console.warn('機場字典或快取無法更新', error);
+        try { airportDB = { ...JSON.parse(localStorage.getItem('airportDB_cache_v1')), ...airportDB }; }
+        catch (cacheError) { console.warn('舊機場快取無法讀取', cacheError); }
+    }
+    applyManualAirportOverrides();
+    renderAirportOptions();
 }
 
 function getAirportSearchItems() {
@@ -73,7 +71,7 @@ function renderAirportOptions() {
     let options = '';
     for (let code in airportDB) {
         const airport = airportDB[code];
-        options += `<option value="${code}">${airport.name || ''} (${airport.city || ''})</option>`;
+        options += `<option value="${escapeHtml(code)}">${escapeHtml(airport.name)} (${escapeHtml(airport.city)})</option>`;
     }
     datalist.innerHTML = options;
     setupAirportMenus();
@@ -113,9 +111,9 @@ function showAirportMenu(inputId, menuId) {
         menu.innerHTML = '<div class="px-3 py-2 text-xs text-gray-500">找不到機場代碼</div>';
     } else {
         menu.innerHTML = items.map(a => `
-            <button type="button" class="airport-menu-item w-full text-left px-3 py-2 hover:bg-sky-500/20 border-b border-white/5 last:border-b-0" data-code="${a.code}">
-                <div class="text-sm font-black tracking-widest text-white">${a.code}</div>
-                <div class="text-[11px] text-gray-400 truncate">${a.name || ''}${a.city ? ' · ' + a.city : ''}${a.country ? ' · ' + a.country : ''}</div>
+            <button type="button" class="airport-menu-item w-full text-left px-3 py-2 hover:bg-sky-500/20 border-b border-white/5 last:border-b-0" data-code="${escapeHtml(a.code)}">
+                <div class="text-sm font-black tracking-widest text-white">${escapeHtml(a.code)}</div>
+                <div class="text-[11px] text-gray-400 truncate">${escapeHtml([a.name, a.city, a.country].filter(Boolean).join(' · '))}</div>
             </button>
         `).join('');
     }
@@ -148,6 +146,7 @@ function bindAirportMenu(inputId, menuId) {
         if (!item) return;
         event.preventDefault();
         input.value = item.dataset.code;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
         hideAirportMenus();
     });
 }
@@ -180,60 +179,104 @@ function setupAirportMenus() {
     }
 }
 
+const FLIGHT_PAGE_SIZE = 200;
+const FLIGHT_TRACK_BATCH_SIZE = 12;
+const flightFields = ['id', 'flight_date', 'origin_code', 'dest_code', 'airline', 'flight_number',
+    'aircraft_type', 'takeoff_time', 'landing_time', 'flight_hours', 'seat_class', 'seat_type', 'seat', 'is_exit_row'];
+const optionalTimingFields = ['arrival_date', 'origin_utc_offset', 'dest_utc_offset'];
+const missingTimingFields = new Set();
+const flightTracks = new Map();
+const trackRequests = new Map();
+let trackBatchQueue = Promise.resolve();
+
+function flightSelection() {
+    return [...flightFields, ...optionalTimingFields.filter(field => !missingTimingFields.has(field))].join(',');
+}
+
+function rememberMissingTimingField(error) {
+    if (!['42703', 'PGRST204'].includes(error?.code)) return false;
+    const message = String(error.message).toLowerCase();
+    const field = optionalTimingFields.find(key => !missingTimingFields.has(key) && message.includes(key));
+    if (field) missingTimingFields.add(field);
+    return Boolean(field);
+}
+
 async function fetchFlights() {
-    const { data, error } = await supabaseClient.from('flights').select('*').order('flight_date', { ascending: false });
-    if (!error) setFlights(data);
+    const flights = [];
+    let afterId = null;
+    while (true) {
+        let query = supabaseClient.from('flights').select(flightSelection()).order('id').limit(FLIGHT_PAGE_SIZE);
+        if (afterId !== null) query = query.gt('id', afterId);
+        const { data, error } = await query;
+        if (error) {
+            if (rememberMissingTimingField(error)) continue;
+            throw error;
+        }
+        if (!data.length) return flights;
+        flights.push(...data);
+        afterId = data.at(-1).id;
+    }
 }
 
-function removeOptionalFlightTimingColumns(payload) {
-    const cleanPayload = { ...payload };
-    delete cleanPayload.origin_utc_offset;
-    delete cleanPayload.dest_utc_offset;
-    delete cleanPayload.arrival_date;
-    return cleanPayload;
+async function readFlightTrackBatch(ids) {
+    const tracks = new Map();
+    let remaining = ids;
+    while (remaining.length) {
+        const { data, error } = await supabaseClient.from('flights').select('id,route_geojson').in('id', remaining);
+        if (error) throw error;
+        if (!data.length) break;
+        for (const row of data) tracks.set(row.id, row.route_geojson);
+        remaining = remaining.filter(id => !tracks.has(id));
+    }
+    return tracks;
 }
 
-function isMissingOptionalFlightTimingColumnError(error) {
-    const message = String(error?.message || '').toLowerCase();
-    return message.includes('origin_utc_offset') ||
-        message.includes('dest_utc_offset') ||
-        message.includes('arrival_date') ||
-        (message.includes('column') && message.includes('schema cache'));
-}
-
-async function upsertFlightPayload(payload, id = null) {
-    if (id) return await supabaseClient.from('flights').update(payload).eq('id', id);
-    return await supabaseClient.from('flights').insert([payload]);
+async function loadFlightTracks(flights) {
+    const ids = flights.map(f => f.id);
+    const pending = ids.filter(id => !flightTracks.has(id) && !trackRequests.has(id));
+    const existing = new Set(ids.map(id => trackRequests.get(id)).filter(Boolean));
+    for (let start = 0; start < pending.length; start += FLIGHT_TRACK_BATCH_SIZE) {
+        const batch = pending.slice(start, start + FLIGHT_TRACK_BATCH_SIZE);
+        const request = trackBatchQueue.then(() => readFlightTrackBatch(batch.filter(id => trackRequests.get(id) === request))).then(tracks => {
+            for (const id of batch) {
+                if (trackRequests.get(id) === request) flightTracks.set(id, tracks.get(id) ?? null);
+            }
+        }).finally(() => {
+            for (const id of batch) {
+                if (trackRequests.get(id) === request) trackRequests.delete(id);
+            }
+        });
+        trackBatchQueue = request.catch(() => {});
+        for (const id of batch) trackRequests.set(id, request);
+        existing.add(request);
+    }
+    const results = await Promise.allSettled(existing);
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
 }
 
 async function saveFlight(payload, id = null) {
-    try {
-        let result = await upsertFlightPayload(payload, id);
-
-        // Backward compatible fallback: if Supabase has not added the optional timing columns yet,
-        // still save the corrected flight_hours and the rest of the flight record.
-        if (result.error && isMissingOptionalFlightTimingColumnError(result.error)) {
-            result = await upsertFlightPayload(removeOptionalFlightTimingColumns(payload), id);
+    while (true) {
+        const supportedPayload = Object.fromEntries(Object.entries(payload).filter(([field]) => !missingTimingFields.has(field)));
+        const table = supabaseClient.from('flights');
+        const mutation = id == null ? table.insert([supportedPayload]) : table.update(supportedPayload).eq('id', id);
+        const { data, error } = await mutation.select(flightSelection());
+        if (error) {
+            if (rememberMissingTimingField(error)) continue;
+            throw error;
         }
-
-        if (result.error) throw result.error;
-        return true;
-    } catch (error) {
-        console.error('儲存失敗:', error);
-        alert('儲存失敗: ' + error.message);
-        return false;
+        if (data?.length !== 1) throw new Error('未確認航班寫入，請重新載入後再試。');
+        return {
+            flight: data[0],
+            omittedTimingFields: [...missingTimingFields].filter(field => payload[field] != null),
+        };
     }
 }
 
 async function deleteFlight(id) {
-    if (!confirm('確定要刪除這筆航班紀錄嗎？此動作無法復原。')) return false;
-    try {
-        const { error } = await supabaseClient.from('flights').delete().eq('id', id);
-        if (error) throw error;
-        return true;
-    } catch (error) {
-        console.error('刪除失敗:', error);
-        alert('刪除失敗: ' + error.message);
-        return false;
-    }
+    const { data, error } = await supabaseClient.from('flights').delete().eq('id', id).select('id');
+    if (error) throw error;
+    if (data?.length !== 1) throw new Error('未確認航班刪除，請重新載入後再試。');
+    trackRequests.delete(data[0].id);
+    flightTracks.delete(data[0].id);
 }
