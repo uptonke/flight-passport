@@ -1,264 +1,322 @@
-async function initApp() {
-    document.getElementById('db-status').innerText = '載入字典...';
-    await loadGlobalAirports();
+const TURF_SCRIPT = 'https://unpkg.com/@turf/turf@6.5.0/turf.min.js';
+let airportDataReady = null;
+let airportDictionaryReady = false;
+let flightReadVersion = 0;
+let flightViewVersion = 0;
+
+function initApp() {
+    if (isAppInitialized) return;
+    isAppInitialized = true;
+    document.getElementById('ui-header').classList.remove('opacity-0');
+    document.getElementById('main-dashboard').classList.remove('opacity-0', 'translate-y-10');
+    if (window.innerWidth < 768) window.toggleDashboard();
+    airportDataReady = loadGlobalAirports().then(() => { airportDictionaryReady = true; });
+    void initializeMap();
+    void reloadFlights();
+}
+
+function setDatabaseStatus(message, failed = false) {
+    const status = document.getElementById('db-status');
+    status.textContent = message;
+    status.classList.toggle('text-red-300', failed);
+    document.getElementById('retry-flights').classList.toggle('hidden', !failed);
+}
+
+async function reloadFlights({ preserveTracks = false, message = '系統上線 Online' } = {}) {
+    const version = ++flightReadVersion;
+    setDatabaseStatus('載入航班中…');
     try {
-        document.getElementById('db-status').innerText = '拉取航班...';
-        await fetchFlights();
-        isAppInitialized = true;
-        document.getElementById('db-status').innerText = '系統上線 Online';
-        document.getElementById('db-status').className = 'text-sm md:text-xl font-black text-green-400 flex items-center gap-2';
-        
-        // 這裡就是讓 UI 浮現的關鍵動畫
-        if(animate) {
-            animate("#ui-header", { y: [-50, 0], opacity: [0, 1] }, { duration: 0.8, easing: "ease-out" });
-            animate("#main-dashboard", { y: [50, 0], opacity: [0, 1] }, { delay: 0.3, type: "spring", stiffness: 200, damping: 20 });
-        } else {
-            const header = document.getElementById('ui-header');
-            const dash = document.getElementById('main-dashboard');
-            if (header) header.classList.remove('opacity-0');
-            if (dash) dash.classList.remove('opacity-0', 'translate-y-10');
+        const flights = await fetchFlights();
+        if (version !== flightReadVersion) return;
+        if (!preserveTracks) {
+            trackRequests.clear();
+            flightTracks.clear();
         }
-
-        if (window.innerWidth < 768) {
-            const content = document.getElementById('dash-content');
-            const icon = document.getElementById('dash-toggle-icon');
-            content.classList.add('hidden', 'opacity-0', 'h-0', 'mt-0'); 
-            icon.style.transform = 'rotate(180deg)';
-        }
-    } catch(e) { 
-        document.getElementById('db-status').innerHTML = '<span class="text-red-500">連線失敗 Failed</span>'; 
+        flightsState = flights;
+        setDatabaseStatus(message);
+        void refreshFlightView();
+    } catch (error) {
+        if (version !== flightReadVersion) return;
+        setDatabaseStatus('航班讀取失敗', true);
+        console.warn('航班讀取失敗', error);
     }
 }
 
-window.smartSplitFlight = function(e) {
-    if(!e.target || !e.target.value) return;
-    let val = e.target.value.toUpperCase().replace(/\s/g, '');
-    if (/^[0-9]{1,4}[A-Z]?$/.test(val)) return;
-    let match = val.match(/^([A-Z0-9]{2,3})([0-9]{1,4}[A-Z]?)$/);
-    if (match) {
-        const airlineInput = document.getElementById('inp-airline');
-        const flightNumInput = document.getElementById('inp-flight-number');
-        if(airlineInput) airlineInput.value = match[1];
-        if(flightNumInput) flightNumInput.value = match[2];
-    }
-};
-window.smartSplitFlight = function(rawValue) {
-    if (!rawValue) return;
+function setRouteStatus(message, failed = false) {
+    const status = document.getElementById('route-status');
+    status.textContent = message;
+    status.classList.toggle('hidden', !message);
+    document.getElementById('retry-tracks').classList.toggle('hidden', !failed);
+}
 
-    let val = String(rawValue).toUpperCase().replace(/[\s-]/g, '');
-
-    // 純數字不要拆
-    if (/^[0-9]{1,4}[A-Z]?$/.test(val)) return;
-
-    const airlineInput = document.getElementById('inp-airline');
-    const flightNumInput = document.getElementById('inp-flight-number');
-
-    // 先優先判斷 2 碼 IATA 航司代碼
-    const firstTwo = val.slice(0, 2);
-    const restAfterTwo = val.slice(2);
-
-    if (airlineDB[firstTwo] && /^[0-9]{1,4}[A-Z]?$/.test(restAfterTwo)) {
-        if (airlineInput) airlineInput.value = firstTwo;
-        if (flightNumInput) flightNumInput.value = restAfterTwo;
+async function refreshFlightView() {
+    const version = ++flightViewVersion;
+    const flights = filteredFlights();
+    triggerReactRender();
+    if (!flights.length) {
+        setRouteStatus('');
         return;
     }
 
-    // 再退回 3 碼代碼邏輯（例如少數你自己想手動輸入的情境）
-    const firstThree = val.slice(0, 3);
-    const restAfterThree = val.slice(3);
+    try {
+        if (lastFlightStats.pendingDistances || !airportDictionaryReady) {
+            setRouteStatus('載入軌跡與里程中…');
+            await Promise.all([
+                airportDataReady,
+                window.turf ? Promise.resolve() : loadScript(TURF_SCRIPT),
+                loadFlightTracks(flights),
+            ]);
+            if (version !== flightViewVersion) return;
+            triggerReactRender();
+        }
+        const missing = lastFlightStats.missingDistances;
+        setRouteStatus(missing ? '有 ' + missing + ' 筆航班缺少可計算里程的座標。' : '');
+    } catch (error) {
+        if (version !== flightViewVersion) return;
+        triggerReactRender();
+        setRouteStatus('軌跡或里程載入失敗', true);
+        console.warn('軌跡或里程載入失敗', error);
+    }
+}
 
-    if (/^[A-Z0-9]{3}$/.test(firstThree) && /^[0-9]{1,4}[A-Z]?$/.test(restAfterThree)) {
-        if (airlineInput) airlineInput.value = firstThree;
-        if (flightNumInput) flightNumInput.value = restAfterThree;
-        return;
+window.toggleModal = function (id) {
+    const modal = document.getElementById(id);
+    if (id === 'addFlightModal' && document.getElementById('submitBtn').disabled) return;
+    if (!modal.classList.toggle('hidden') && id === 'passportModal') {
+        if (lastFlightStats) renderChartsAndLists(lastFlightStats);
+        void loadPassportCharts();
     }
 };
 
-const quickFlightInput = document.getElementById('inp-flight-quick');
-if (quickFlightInput) {
-    quickFlightInput.addEventListener('input', (e) => {
-        window.smartSplitFlight(e.target.value);
-    });
+const timingControls = {
+    flight_date: 'inp-date', arrival_date: 'inp-arrival-date',
+    takeoff_time: 'inp-takeoff', landing_time: 'inp-landing',
+    origin_code: 'inp-origin', dest_code: 'inp-dest',
+    origin_utc_offset: 'inp-origin-utc-offset', dest_utc_offset: 'inp-dest-utc-offset',
+};
+const detailControls = {
+    airline: 'inp-airline', flight_number: 'inp-flight-number', aircraft_type: 'inp-type',
+    seat: 'inp-seat', seat_class: 'inp-seat-class', seat_type: 'inp-seat-type',
+};
+const timingSides = [
+    { airport: 'origin_code', date: 'flight_date', time: 'takeoff_time', offset: 'origin_utc_offset' },
+    { airport: 'dest_code', date: 'arrival_date', time: 'landing_time', offset: 'dest_utc_offset' },
+];
+let openedTiming = null;
+let arrivalDateEdited = false;
+
+function readInputs(controls) {
+    return Object.fromEntries(Object.entries(controls).map(([field, id]) => {
+        const value = document.getElementById(id).value.trim();
+        return [field, value || null];
+    }));
 }
 
-
-const DEFAULT_UTC_OFFSET = 8;
-
-function normalizeUtcOffset(value, fallback = DEFAULT_UTC_OFFSET) {
-    if (value === null || value === undefined || value === '') return fallback;
-    const n = Number(value);
-    if (!Number.isFinite(n)) return fallback;
-    return Math.max(-12, Math.min(14, n));
+function localClockTimestamp(date, time) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(time || '')) return null;
+    const [hour, minute, second = 0] = time.split(':').map(Number);
+    if (hour >= 24 || minute >= 60 || second >= 60) return null;
+    const instant = Date.parse(date + 'T' + time + 'Z');
+    return Number.isFinite(instant) && new Date(instant).toISOString().slice(0, 10) === date ? instant : null;
 }
 
-function setDefaultTimezoneFields() {
-    const originTz = document.getElementById('inp-origin-utc-offset');
-    const destTz = document.getElementById('inp-dest-utc-offset');
-    if (originTz) originTz.value = DEFAULT_UTC_OFFSET;
-    if (destTz) destTz.value = DEFAULT_UTC_OFFSET;
+function airportUtcOffset(zone, date, time) {
+    const labelTime = localClockTimestamp(date, time || '12:00');
+    if (!zone || labelTime === null) return null;
+    try {
+        const formatter = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'shortOffset' });
+        const offsetAt = instant => {
+            const zoneName = formatter.formatToParts(new Date(instant)).find(part => part.type === 'timeZoneName')?.value;
+            if (zoneName === 'GMT') return 0;
+            const match = zoneName?.match(/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/);
+            return match ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) + Number(match[3] || 0) / 60) : null;
+        };
+        const offsets = new Set([-86400000, 0, 86400000].map(delta => offsetAt(labelTime + delta)));
+        const matches = [...offsets].filter(offset => offset !== null && offsetAt(labelTime - offset * 3600000) === offset);
+        return matches.length === 1 ? matches[0] : null;
+    } catch (error) {
+        return null;
+    }
 }
 
-function parseDateParts(dateStr) {
-    if (!dateStr) return null;
-    const parts = dateStr.split('-').map(Number);
-    if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return null;
-    return { y: parts[0], m: parts[1], d: parts[2] };
+function updateAutomaticOffsets() {
+    const time = readInputs(timingControls);
+    for (const side of timingSides) {
+        const input = document.getElementById(timingControls[side.offset]);
+        if (input.dataset.manual === '1') continue;
+        if (openedTiming && [side.airport, side.date, side.time].every(field => time[field] === openedTiming[field])) {
+            input.value = openedTiming[side.offset] ?? '';
+            continue;
+        }
+        const code = time[side.airport]?.toUpperCase();
+        input.value = airportUtcOffset(airportDB[code]?.tz, time[side.date], time[side.time]) ?? '';
+    }
 }
 
-function parseTimeParts(timeStr) {
-    if (!timeStr) return null;
-    const parts = timeStr.split(':').map(Number);
-    if (parts.length < 2 || parts.some(n => !Number.isFinite(n))) return null;
-    return { h: parts[0], min: parts[1] };
+function normalizeUtcOffset(value) {
+    if (value == null || value === '') return null;
+    const offset = Number(value);
+    return Number.isFinite(offset) && offset >= -12 && offset <= 14 ? offset : null;
 }
 
-function localDateTimeToUtcMs(dateStr, timeStr, utcOffset) {
-    const date = parseDateParts(dateStr);
-    const time = parseTimeParts(timeStr);
-    if (!date || !time) return null;
-    const offset = normalizeUtcOffset(utcOffset);
-    return Date.UTC(date.y, date.m - 1, date.d, time.h, time.min) - offset * 60 * 60 * 1000;
+function calculateFlightHoursWithUtcOffsets(timing) {
+    const departure = localClockTimestamp(timing.flight_date, timing.takeoff_time);
+    const arrival = localClockTimestamp(timing.arrival_date, timing.landing_time);
+    const originOffset = normalizeUtcOffset(timing.origin_utc_offset);
+    const destOffset = normalizeUtcOffset(timing.dest_utc_offset);
+    if (departure === null || arrival === null || originOffset === null || destOffset === null) return null;
+    const hours = (arrival - departure) / 3600000 + originOffset - destOffset;
+    return hours > 0 && hours <= 48 ? Number(hours.toFixed(1)) : null;
 }
 
 function estimateFlightHoursByDistance(originCode, destCode) {
-    if (!airportDB[originCode] || !airportDB[destCode]) return null;
-    return (turf.distance(airportDB[originCode].coords, airportDB[destCode].coords, { units: 'kilometers' }) / 850) + 0.5;
+    const from = airportDB[originCode]?.coords;
+    const to = airportDB[destCode]?.coords;
+    if (!isRoutePosition(from) || !isRoutePosition(to)) return null;
+    const rad = Math.PI / 180;
+    const latitude = Math.sin((to[1] - from[1]) * rad / 2) ** 2;
+    const longitude = Math.sin((to[0] - from[0]) * rad / 2) ** 2;
+    const chord = latitude + Math.cos(from[1] * rad) * Math.cos(to[1] * rad) * longitude;
+    const distance = 2 * 6371.0088 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, chord))));
+    return Number((distance / 850 + 0.5).toFixed(1));
 }
 
-function calculateFlightHoursWithUtcOffsets({ departureDate, arrivalDate, takeoffTime, landingTime, originUtcOffset, destUtcOffset }) {
-    if (!departureDate || !arrivalDate || !takeoffTime || !landingTime) return null;
-
-    const depUtc = localDateTimeToUtcMs(departureDate, takeoffTime, originUtcOffset);
-    const arrUtc = localDateTimeToUtcMs(arrivalDate, landingTime, destUtcOffset);
-    if (depUtc === null || arrUtc === null) return null;
-
-    const hours = (arrUtc - depUtc) / 36e5;
-    if (hours <= 0 || hours > 48) return null;
-    return parseFloat(hours.toFixed(1));
-}
-
-function setupArrivalDateSync() {
-    const depDate = document.getElementById('inp-date');
-    const arrDate = document.getElementById('inp-arrival-date');
-    if (!depDate || !arrDate || arrDate.dataset.syncReady === '1') return;
-
-    arrDate.dataset.userEdited = '0';
-    arrDate.addEventListener('input', () => { arrDate.dataset.userEdited = '1'; });
-    depDate.addEventListener('input', () => {
-        if (!arrDate.value || arrDate.dataset.userEdited !== '1') arrDate.value = depDate.value;
-    });
-    arrDate.dataset.syncReady = '1';
-}
-
-window.openAddModal = () => {
-    editingFlightId = null;
-
-    document.getElementById('flightForm').reset();
-    setDefaultTimezoneFields();
-    setupArrivalDateSync();
-    const arrivalDateEl = document.getElementById('inp-arrival-date');
-    if (arrivalDateEl) {
-        arrivalDateEl.dataset.userEdited = '0';
-        arrivalDateEl.value = document.getElementById('inp-date')?.value || '';
-    }
-    document.getElementById('submitBtn').innerText = '儲存 Save';
-    document.querySelector('#addFlightModal h2').innerText = '新增航班 Add Flight';
-
-    const engineeringPanel = document.getElementById('track-engineering-panel');
-    if (engineeringPanel) engineeringPanel.open = false;
-
-    const csvFlightId = document.getElementById('csv-flight-id');
-    if (csvFlightId) csvFlightId.value = '';
-
-    const advancedFlightFields = document.getElementById('flight-advanced-fields');
-    if (advancedFlightFields) advancedFlightFields.open = false;
-
-    toggleModal('addFlightModal');
-};
-window.deleteFlightHandler = async (id) => { if(await deleteFlight(id)) fetchFlights(); };
-
-window.editFlight = (id) => {
-    const f = flightsState.find(f => String(f.id) === String(id)); 
-    if(!f) return; 
-    
-    editingFlightId = f.id; 
-    const sVal = (id, val) => { const el = document.getElementById(id); if(el) el.value = val ?? ''; };
-    setupArrivalDateSync();
-    sVal('inp-date', f.flight_date); sVal('inp-arrival-date', f.arrival_date ?? f.flight_date); sVal('inp-takeoff', f.takeoff_time); sVal('inp-landing', f.landing_time);
-    const arrivalDateEl = document.getElementById('inp-arrival-date');
-    if (arrivalDateEl) arrivalDateEl.dataset.userEdited = f.arrival_date ? '1' : '0';
-    sVal('inp-origin-utc-offset', f.origin_utc_offset ?? DEFAULT_UTC_OFFSET); sVal('inp-dest-utc-offset', f.dest_utc_offset ?? DEFAULT_UTC_OFFSET);
-    sVal('inp-origin', f.origin_code); sVal('inp-dest', f.dest_code); sVal('inp-airline', f.airline); sVal('inp-flight-number', f.flight_number); sVal('inp-type', f.aircraft_type);
-        const quickInput = document.getElementById('inp-flight-quick');
-if (quickInput) {
-    quickInput.value = `${f.airline || ''}${f.flight_number || ''}`;
-}
-
-const advancedFlightFields = document.getElementById('flight-advanced-fields');
-if (advancedFlightFields) advancedFlightFields.open = false;
-
-    sVal('inp-seat-class', f.seat_class); sVal('inp-seat-type', f.seat_type); sVal('inp-seat', f.seat);
-    const exitRowEl = document.getElementById('inp-exit-row'); if(exitRowEl) exitRowEl.checked = f.is_exit_row || false;
-    const csvFlightId = document.getElementById('csv-flight-id');
-    if (csvFlightId) csvFlightId.value = f.id || '';
-
-    const engineeringPanel = document.getElementById('track-engineering-panel');
-    if (engineeringPanel) engineeringPanel.open = false;   
-    
-    document.getElementById('submitBtn').innerText = '更新 Update'; 
-    document.querySelector('#addFlightModal h2').innerText = '編輯航班 Edit Flight';
-    toggleModal('addFlightModal');
-};
-
-window.submitFlight = async (e) => {
-    e.preventDefault();
-    const originInput = document.getElementById('inp-origin').value.toUpperCase(), destInput = document.getElementById('inp-dest').value.toUpperCase();
-    if (!airportDB[originInput] || !airportDB[destInput]) return alert('找不到機場代碼');
-    const btn = document.getElementById('submitBtn'); btn.innerText = '處理中...'; btn.disabled = true;
-
-    const dateStr = document.getElementById('inp-date').value;
-    const arrivalDateStr = document.getElementById('inp-arrival-date')?.value || dateStr;
-    const takeoffTime = document.getElementById('inp-takeoff').value, landingTime = document.getElementById('inp-landing').value;
-    const originUtcOffset = normalizeUtcOffset(document.getElementById('inp-origin-utc-offset')?.value);
-    const destUtcOffset = normalizeUtcOffset(document.getElementById('inp-dest-utc-offset')?.value);
-
-    let flightHours = null;
-    const hasCompleteTimeInput = Boolean(dateStr && arrivalDateStr && takeoffTime && landingTime);
-    if (hasCompleteTimeInput) {
-        flightHours = calculateFlightHoursWithUtcOffsets({
-            departureDate: dateStr,
-            arrivalDate: arrivalDateStr,
-            takeoffTime,
-            landingTime,
-            originUtcOffset,
-            destUtcOffset
-        });
-        if (flightHours === null) {
-            btn.disabled = false;
-            btn.innerText = editingFlightId ? '更新 Update' : '儲存 Save';
-            return alert('起降日期、時間或時區算出的飛行時間不合理，請檢查 Arrival Date 與 UTC offset。');
+for (const [field, id] of Object.entries(timingControls)) {
+    document.getElementById(id).addEventListener('input', event => {
+        if (field === 'arrival_date') arrivalDateEdited = true;
+        if (field.endsWith('_offset')) event.target.dataset.manual = event.target.value === '' ? '0' : '1';
+        if (field === 'flight_date' && !arrivalDateEdited) {
+            document.getElementById('inp-arrival-date').value = event.target.value;
         }
-    }
+        updateAutomaticOffsets();
+    });
+}
 
-    if (flightHours === null) {
-        const estimatedHours = estimateFlightHoursByDistance(originInput, destInput);
-        flightHours = estimatedHours ? parseFloat(estimatedHours.toFixed(1)) : null;
-    }
+const quickInput = document.getElementById('inp-flight-quick');
+quickInput.addEventListener('input', () => {
+    const value = quickInput.value.toUpperCase().replace(/[\s-]/g, '');
+    const match = value.match(/^([A-Z]{3}|[A-Z][A-Z0-9]|[0-9][A-Z])([0-9]{1,4}[A-Z]?)$/);
+    if (!match) return;
+    document.getElementById('inp-airline').value = match[1];
+    document.getElementById('inp-flight-number').value = match[2];
+});
 
-    const payload = { flight_date: dateStr || null, arrival_date: arrivalDateStr || null, takeoff_time: takeoffTime || null, landing_time: landingTime || null, origin_code: originInput, dest_code: destInput, origin_utc_offset: originUtcOffset, dest_utc_offset: destUtcOffset, airline: document.getElementById('inp-airline').value || null, flight_number: document.getElementById('inp-flight-number').value || null, seat: document.getElementById('inp-seat').value.toUpperCase() || null, seat_class: document.getElementById('inp-seat-class').value || null, seat_type: document.getElementById('inp-seat-type').value || null, is_exit_row: document.getElementById('inp-exit-row').checked, aircraft_type: document.getElementById('inp-type').value || null, flight_hours: flightHours };
-    await saveFlight(payload, editingFlightId); btn.disabled = false; btn.innerText = '儲存 Save'; toggleModal('addFlightModal'); fetchFlights();
+function showFlightError(message) {
+    const error = document.getElementById('flight-save-error');
+    error.textContent = message;
+    error.classList.toggle('hidden', !message);
+}
+
+function openFlightForm(flight) {
+    const modal = document.getElementById('addFlightModal');
+    document.getElementById('flightForm').reset();
+    editingFlightId = flight?.id ?? null;
+    arrivalDateEdited = Boolean(flight?.arrival_date);
+    for (const [field, id] of Object.entries({ ...timingControls, ...detailControls })) {
+        document.getElementById(id).value = flight?.[field] ?? '';
+    }
+    for (const { offset } of timingSides) document.getElementById(timingControls[offset]).dataset.manual = '0';
+    openedTiming = flight ? readInputs(timingControls) : null;
+    document.getElementById('inp-exit-row').checked = flight?.is_exit_row === true;
+    quickInput.value = flight ? (flight.airline || '') + (flight.flight_number || '') : '';
+    document.getElementById('csv-flight-id').value = flight?.id ?? '';
+    document.getElementById('track-engineering-panel').open = false;
+    document.getElementById('flight-advanced-fields').open = false;
+    document.getElementById('submitBtn').textContent = flight ? '更新 Update' : '儲存 Save';
+    modal.querySelector('h2').textContent = flight ? '編輯航班 Edit Flight' : '新增航班 Add Flight';
+    showFlightError('');
+    modal.classList.remove('hidden');
+}
+
+window.openAddModal = () => openFlightForm(null);
+window.editFlight = id => {
+    const flight = flightsState.find(row => String(row.id) === String(id));
+    if (flight) openFlightForm(flight);
 };
 
-window.exportCSV = exportCSV; window.importCSV = importCSV;
-function exportCSV() {
-    if (!flightsState.length) return alert('尚無資料');
-    const headers = ['flight_date','arrival_date','origin_code','dest_code','origin_utc_offset','dest_utc_offset','airline','flight_number','aircraft_type','takeoff_time','landing_time','flight_hours','seat_class','seat_type','seat','is_exit_row'];
-    const rows = flightsState.map(f => headers.map(h => `"${f[h]??''}"`).join(','));
-    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'flights.csv'; a.click();
-}
+window.deleteFlightHandler = async id => {
+    if (!confirm('確定要刪除這筆航班紀錄嗎？此動作無法復原。')) return;
+    try {
+        await deleteFlight(id);
+        flightsState = flightsState.filter(flight => String(flight.id) !== String(id));
+        void refreshFlightView();
+        await reloadFlights({ preserveTracks: true, message: '航班已刪除' });
+    } catch (error) {
+        alert('刪除失敗：' + error.message);
+    }
+};
 
-function importCSV(event) {
-    const file = event.target.files[0]; if (!file) return;
-    alert('匯入功能尚未實作');
-}
+window.submitFlight = async event => {
+    event.preventDefault();
+    const button = document.getElementById('submitBtn');
+    const close = document.getElementById('close-flight-modal');
+    if (button.disabled) return;
+
+    showFlightError('');
+    updateAutomaticOffsets();
+    const timing = readInputs(timingControls);
+    const original = openedTiming;
+    const timingChanged = !original || Object.keys(timing).some(field => timing[field] !== original[field]);
+    const payload = readInputs(detailControls);
+    payload.seat = payload.seat?.toUpperCase() ?? null;
+    payload.is_exit_row = document.getElementById('inp-exit-row').checked;
+    if (timingChanged) {
+        timing.origin_code = timing.origin_code?.toUpperCase();
+        timing.dest_code = timing.dest_code?.toUpperCase();
+        if (!airportDB[timing.origin_code] || !airportDB[timing.dest_code]) return showFlightError('找不到機場代碼。');
+        timing.origin_utc_offset = normalizeUtcOffset(timing.origin_utc_offset);
+        timing.dest_utc_offset = normalizeUtcOffset(timing.dest_utc_offset);
+        if (timing.takeoff_time && timing.landing_time) {
+            if (!timing.arrival_date) return showFlightError('請填寫抵達地的當地日期。');
+            if (timing.origin_utc_offset === null || timing.dest_utc_offset === null) {
+                return showFlightError('請確認並填寫起降時差。遇到夏令時間切換時，請以當地實際時差為準。');
+            }
+            const hours = calculateFlightHoursWithUtcOffsets(timing);
+            if (hours === null) return showFlightError('請檢查起降日期、時間和 UTC 時差。');
+            payload.flight_hours = hours;
+        } else {
+            payload.flight_hours = estimateFlightHoursByDistance(timing.origin_code, timing.dest_code);
+        }
+        Object.assign(payload, timing);
+    }
+
+    const id = editingFlightId;
+    const label = button.textContent;
+    button.disabled = true;
+    close.disabled = true;
+    button.textContent = '處理中…';
+    try {
+        const { flight, omittedTimingFields } = await saveFlight(payload, id);
+        flightsState = id == null
+            ? [...flightsState, flight]
+            : flightsState.map(row => row.id === flight.id ? flight : row);
+        document.getElementById('addFlightModal').classList.add('hidden');
+        void refreshFlightView();
+        const message = omittedTimingFields.length ? '航班已儲存，部分時區欄位未支援' : '航班已儲存';
+        await reloadFlights({ preserveTracks: true, message });
+    } catch (error) {
+        showFlightError('儲存失敗：' + error.message);
+    } finally {
+        button.disabled = false;
+        close.disabled = false;
+        button.textContent = label;
+    }
+};
+
+window.exportCSV = function () {
+    if (!flightsState.length) return alert('尚無資料');
+    const headers = ['flight_date', 'arrival_date', 'origin_code', 'dest_code', 'origin_utc_offset', 'dest_utc_offset', 'airline', 'flight_number',
+        'aircraft_type', 'takeoff_time', 'landing_time', 'flight_hours', 'seat_class', 'seat_type', 'seat', 'is_exit_row'];
+    const rows = flightsState.map(f => headers.map(h => '"' + String(f[h] ?? '').replace(/"/g, '""') + '"').join(','));
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'flights.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+};
+
+window.importCSV = function (event) {
+    if (event.target.files[0]) alert('匯入功能尚未實作');
+};

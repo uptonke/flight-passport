@@ -1,0 +1,28 @@
+name: Flight Passport checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check flight calculations and data loading
+        run: |
+          for script in assets/js/*.js; do node --check "$script" || exit; done
+          node --test tests/*.test.cjs
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Check backup and restore round-trip
+        run: |
+          python -m pip install requests
+          python -m unittest discover -s tests
