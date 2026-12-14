@@ -1,8 +1,8 @@
 // 🌍 Globals & Framer Motion Setup
 const MAPBOX_TOKEN = 'pk.eyJ1IjoidXB0b25rZSIsImEiOiJjbW5sNnNwajAxNnY2MnJvZ3kzcDNqN2NlIn0.oriWVIXM8Oy80ZExDHSJUA';
 mapboxgl.accessToken = MAPBOX_TOKEN; 
-const SUPABASE_URL = 'https://yrccanqxzrcoknzabifz.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_lDfwRDxgMhzRwVk0-Qu3vg_9HTmTFZy';
+const SUPABASE_URL = 'https://fzhwircbxlawfhjxeupa.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IaJxwCHvTqPTHvzBhApEgg_F4lMlK70';
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let airportDB = {}; 

@@ -1,44 +1,54 @@
-import os
-import requests
+"""Read-only backup from Travel DB. Encrypt output in CI before uploading."""
 import json
-import csv
-from datetime import datetime
-# 從環境變數讀取金鑰（安全 Due Diligence）
-SUPABASE_URL = "https://yrccanqxzrcoknzabifz.supabase.co"
-SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY")
-def backup_data():
-    headers = {
-        "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}"
-    }
+import os
+from pathlib import Path
+import requests
 
-    # 1. 向 Supabase 請求所有航班紀錄
-    response = requests.get(f"{SUPABASE_URL}/rest/v1/flights?select=*", headers=headers)
+URL = "https://fzhwircbxlawfhjxeupa.supabase.co"
+PUBLIC_KEY = "sb_publishable_IaJxwCHvTqPTHvzBhApEgg_F4lMlK70"
+TABLE = "flights"
 
-    if response.status_code == 200:
-        data = response.json()
+def backup():
+    email = os.environ["TRAVEL_BACKUP_EMAIL"]
+    password = os.environ["TRAVEL_BACKUP_PASSWORD"]
+    if not email or not password:
+        raise RuntimeError("Backup credentials missing")
+    response = requests.post(
+        URL + "/auth/v1/token?grant_type=password",
+        headers={"apikey": PUBLIC_KEY},
+        json={"email": email, "password": password},
+        timeout=30,
+    )
+    response.raise_for_status()
+    token = response.json()["access_token"]
+    headers = {"apikey": PUBLIC_KEY, "Authorization": "Bearer " + token,
+               "Prefer": "count=exact"}
+    data = []
+    expected = None
+    while True:
+        response = requests.get(
+            URL + "/rest/v1/" + TABLE,
+            headers=headers,
+            params={"select": "*", "order": "id.asc", "limit": 500, "offset": len(data)},
+            timeout=60,
+        )
+        response.raise_for_status()
+        page = response.json()
+        total = int(response.headers["Content-Range"].split("/")[-1])
+        if expected is None:
+            expected = total
+        if total != expected or not isinstance(page, list):
+            raise RuntimeError("Dataset changed or invalid response")
+        if not page:
+            break
+        data.extend(page)
+        if len(data) >= expected:
+            break
+    if not data or len(data) != expected or len({row["id"] for row in data}) != expected:
+        raise RuntimeError("Refusing empty or incomplete backup")
+    path = Path(os.environ["TRAVEL_BACKUP_OUTPUT"])
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Verified {len(data)} records")
 
-        # 建立備份目錄
-        if not os.path.exists('backups'):
-            os.makedirs('backups')
-
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
-        # 2. 存成 JSON (完整資料結構)
-        with open(f'backups/flight_log_{timestamp}.json', 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False, indent=4)
-
-        # 3. 存成 CSV (方便 Excel 直接讀取分析)
-        if data:
-            keys = data[0].keys()
-            with open(f'backups/flight_log_latest.csv', 'w', newline='', encoding='utf-8-sig') as f:
-                dict_writer = csv.DictWriter(f, fieldnames=keys)
-                dict_writer.writeheader()
-                dict_writer.writerows(data)
-
-        print(f"✅ 備份成功！時間：{timestamp}")
-    else:
-        print(f"❌ 備份失敗，錯誤代碼：{response.status_code}")
-        exit(1)
 if __name__ == "__main__":
-    backup_data()
+    backup()
