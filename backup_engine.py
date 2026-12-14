@@ -1,5 +1,7 @@
-"""Read-only backup from Travel DB. Encrypt output in CI before uploading."""
+"""Read-only backup from Travel DB. Output is intentionally public."""
 import json
+import csv
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import requests
@@ -46,8 +48,15 @@ def backup():
             break
     if not data or len(data) != expected or len({row["id"] for row in data}) != expected:
         raise RuntimeError("Refusing empty or incomplete backup")
-    path = Path(os.environ["TRAVEL_BACKUP_OUTPUT"])
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    directory = Path("backups")
+    directory.mkdir(exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    path = directory / f"flight_log_{stamp}.json"
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=4), encoding="utf-8")
+    with (directory / "flight_log_latest.csv").open("w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(data[0]))
+        writer.writeheader()
+        writer.writerows(data)
     print(f"Verified {len(data)} records")
 
 if __name__ == "__main__":
