@@ -3,7 +3,11 @@ const TIME_SCALE = 2000;
 let map = null;
 let mapReady = false;
 let airportPopup = null;
-let routeAnimationMode = 'draw';
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+let routeAnimationMode = motionPreference.matches ? 'static' : 'draw';
+motionPreference.addEventListener('change', event => {
+    setRouteMode(event.matches ? 'static' : 'draw');
+});
 let focusedRouteId = null;
 
 function setMapStatus(message) {
@@ -83,7 +87,7 @@ window.toggleProjection = function () {
     if (!mapReady) return;
     isGlobe = !isGlobe;
     map.setProjection({ name: isGlobe ? 'globe' : 'equirectangular' });
-    map.flyTo({ pitch: isGlobe ? 45 : 0, duration: 1200 });
+    map.flyTo({ pitch: isGlobe ? 45 : 0, duration: routeAnimationMode === 'static' ? 0 : 1200 });
     document.getElementById('btn-projection-toggle').textContent = isGlobe ? '切換平面 2D' : '切換地球 3D';
 };
 
@@ -113,16 +117,24 @@ function ensureRouteAnimationModeButton() {
 }
 
 function updateRouteAnimationModeButton() {
+    updateFleetButton();
     const button = document.getElementById('btn-route-animation-mode');
     const all = routeAnimationMode === 'all';
-    button.textContent = all ? '🟢 航線動畫：全線常駐' : '✏️ 航線動畫：邊飛邊畫';
+    button.textContent = '航線 · ' + { draw: '邊飛邊畫', all: '全線常駐', static: '靜態' }[routeAnimationMode] + ' ｜ 切換';
     button.classList.toggle('text-green-400', all);
     button.classList.toggle('text-purple-300', !all);
 }
 
 window.toggleRouteAnimationMode = function () {
+    setRouteMode({ draw: 'all', all: 'static', static: 'draw' }[routeAnimationMode]);
+};
+
+function setRouteMode(mode) {
+    routeAnimationMode = mode;
     if (!mapReady) return;
-    routeAnimationMode = routeAnimationMode === 'draw' ? 'all' : 'draw';
+    if (animationState.frame != null) cancelAnimationFrame(animationState.frame);
+    animationState.frame = null;
+    if (mode === 'static' && isFleetRadarOn) stopFleetRadar();
     updateRouteAnimationModeButton();
     const all = routeAnimationMode === 'all';
     animationState.currentPlaneIndex = 0;
@@ -131,11 +143,11 @@ window.toggleRouteAnimationMode = function () {
     for (const plane of animationState.planes) {
         plane.startTime = null;
         plane.marker.getElement().style.opacity = all ? 1 : 0;
-        setRouteSourceData(plane.id, all ? plane.parts : []);
+        setRouteSourceData(plane.id, mode === 'draw' ? [] : plane.parts);
     }
-    setMapStatus(all ? '全線常駐模式' : '邊飛邊畫模式');
+    setMapStatus(mode === 'static' ? '靜態航線' : all ? '全線常駐模式' : '邊飛邊畫模式');
     scheduleRouteAnimation();
-};
+}
 
 function setRouteSourceData(id, parts) {
     map.getSource(id)?.setData({
@@ -253,7 +265,7 @@ function renderMapFeatures(stats) {
             if (!flight.routeParts.length) continue;
             const id = 'r-' + index;
             try {
-                map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: all ? [makeRouteFeature(flight.routeParts)] : [] } });
+                map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: routeAnimationMode === 'draw' ? [] : [makeRouteFeature(flight.routeParts)] } });
                 addRouteLayers(id, flight.routeColor);
                 const plane = makePlaneMarker(flight, flight.routeParts, 28);
                 plane.id = id;
@@ -330,6 +342,7 @@ function updatePlaneMotion(plane, progress, timestamp, drawLine) {
 }
 
 function scheduleRouteAnimation() {
+    if (routeAnimationMode === 'static') return;
     if (animationState.frame == null && animationState.planes.length) {
         animationState.frame = requestAnimationFrame(globalAnimationLoop);
     }
@@ -416,5 +429,10 @@ window.focusFlightRoute = function (id) {
         plane.startTime = null;
     }
     highlightRoute(id);
+    if (routeAnimationMode === 'static') {
+        map.jumpTo({ center: plane.parts[0][0] });
+        setMapStatus('已標示航線 · 靜態');
+        return;
+    }
     followPlane(plane, '電影運鏡 · 航班追蹤');
 };

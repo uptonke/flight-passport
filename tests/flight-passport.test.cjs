@@ -7,6 +7,7 @@ const vm = require('node:vm');
 function loadScripts(filenames, globals = {}) {
     const browser = {
         console,
+        matchMedia: () => ({ matches: false, addEventListener() {} }),
         document: { getElementById: () => ({ addEventListener() {} }) },
         ...globals,
     };
@@ -131,4 +132,57 @@ test('update must confirm a written row and retries only known missing timing co
     next = [{ error: { code: '23514', message: 'dest_utc_offset violates constraint' } }];
     await assert.rejects(app.saveFlight({ dest_utc_offset: 9 }, 1), { code: '23514' });
     assert.equal(writes.length, 4);
+});
+
+test('report separates incomplete totals, true zero, and the existing all-flight average', () => {
+    const elements = {};
+    const app = loadScripts(['20-analytics-dashboard.js'], {
+        airportDB: {}, isRoutePosition: () => false, currentYearFilter: '2026',
+        document: { getElementById: id => elements[id] ??= { style: {}, addEventListener() {} } },
+        getFlightRoute: f => ({ distance: f.id === 1 ? 200 : null, parts: [] }),
+    });
+    assert.equal(app.formatTimeString(null), '未填');
+    assert.equal(app.formatTimeString(''), '未填');
+    assert.equal(app.formatTimeString(0), '0h 0m');
+    const base = { origin_code: 'TPE', dest_code: 'NRT', flight_date: '2026-02-03' };
+    const stats = app.calculateStats([{ ...base, id: 1, flight_hours: 12 }, { ...base, id: 2, flight_hours: null }]);
+    app.renderDashboard(stats);
+    assert.equal(elements['pp-avg-time'].innerText, '6h 0m');
+    assert.equal(elements['pp-days-flown'].innerText, 1);
+    assert.match(elements['report-scope'].innerText, /2026 年 · 2 班/);
+    assert.match(elements['report-coverage'].innerText, /里程 1\/2 班 · 時長 1\/2 班.*全部航班/);
+    app.renderDashboard(app.calculateStats([]));
+    assert.equal(elements['pp-avg-time'].innerText, '—');
+    assert.equal(elements['pp-dist'].innerText, '—');
+});
+
+test('search keeps the original route and record identifiers', () => {
+    const elements = {};
+    const app = loadScripts(['20-analytics-dashboard.js'], {
+        airlineDB: { CI: 'China Airlines' }, escapeHtml: String,
+        document: { getElementById: id => elements[id] ??= { addEventListener() {} } },
+    });
+    const flight = { id: 42, airline: 'CI', flight_number: '123', origin_code: 'TPE', dest_code: 'NRT' };
+    for (const key of ['tpe-nrt', 'china airlines', 'ci 123', 'nrt']) assert.ok(app.matchesFlight(flight, key));
+    elements['flight-search'].value = 'CI123';
+    app.renderFlightList([{ ...flight, id: 7, flight_number: '222' }, flight]);
+    const html = elements['flight-list'].innerHTML;
+    assert.match(html, /data-route="r-1"/);
+    assert.match(html, /data-edit-flight="42"/);
+    assert.doesNotMatch(html, /data-delete-flight="7"/);
+});
+
+test('trend summaries handle ties and missing data without Chart.js', () => {
+    const app = loadScripts(['30-report-charts.js']);
+    assert.match(app.trendSummary(['01:00', '03:00'], [2, 2], '班'), /01:00、03:00 · 2 班/);
+    assert.equal(app.trendSummary(['2024'], [null], 'km'), '尚無可統計資料');
+});
+
+test('reduced motion defaults to static routes without scheduling frames', () => {
+    const app = loadScripts(['40-map-ui.js'], {
+        matchMedia: () => ({ matches: true, addEventListener() {} }),
+        animationState: { frame: null, planes: [{}] },
+        requestAnimationFrame: () => assert.fail('static mode scheduled a frame'),
+    });
+    app.scheduleRouteAnimation();
 });

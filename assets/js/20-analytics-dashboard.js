@@ -97,7 +97,12 @@ function getAirlineLogoUrl(code) {
     return /^[A-Z0-9]{2}$/i.test(code || '') ? 'https://images.kiwi.com/airlines/64/' + code.toUpperCase() + '.png' : null;
 }
 
+function hasDuration(value) {
+    return value != null && String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
+}
+
 function formatTimeString(hours) {
+    if (!hasDuration(hours)) return '未填';
     const minutes = Math.round(Number(hours || 0) * 60);
     return Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm';
 }
@@ -164,7 +169,19 @@ function renderDashboard(stats) {
         if (e) e.innerText = txt;
     };
 
-    const distanceReady = !stats.pendingDistances;
+    const total = stats.completedFlights;
+    const timed = stats.timeline.filter(f => hasDuration(f.flight_hours)).length;
+    const measured = total - stats.missingDistances - stats.pendingDistances;
+    const distanceReady = !stats.pendingDistances && measured > 0;
+    const period = currentYearFilter === 'ALL' ? '全部年份' : currentYearFilter + ' 年';
+    setTxt('report-scope', period + ' · ' + total + ' 班');
+    const coverage = [
+        stats.pendingDistances ? '里程待確認' : '里程 ' + measured + '/' + total + ' 班',
+        '時長 ' + timed + '/' + total + ' 班',
+    ];
+    if (stats.missingDistances) coverage.push('距離僅計已知航段');
+    if (timed && timed < total) coverage.push('平均時長以全部航班為分母，未填按 0 計');
+    setTxt('report-coverage', total ? coverage.join(' · ') : '此範圍尚無航班');
     const totalKm = distanceReady ? Math.round(stats.totalKm).toLocaleString() : '—';
     setTxt('stat-dist', totalKm);
     setTxt('stat-flights', stats.completedFlights);
@@ -199,12 +216,12 @@ function renderDashboard(stats) {
     const timeMain = document.getElementById('pp-time-main');
     if (timeMain) {
         const totalMinutes = Math.round(stats.totalHours * 60);
-        timeMain.innerHTML = `${Math.floor(totalMinutes / 60)}<span class="text-2xl text-gray-500">h</span> ${totalMinutes % 60}<span class="text-2xl text-gray-500">m</span>`;
+        timeMain.innerHTML = !timed ? '—' : `${Math.floor(totalMinutes / 60)}<span class="text-2xl text-gray-500">h</span> ${totalMinutes % 60}<span class="text-2xl text-gray-500">m</span>`;
     }
 
-    setTxt('pp-days', (stats.totalHours / 24).toFixed(1));
-    setTxt('pp-avg-time', formatTimeString(avg));
-    setTxt('pp-in-air', formatTimeString(stats.totalHours));
+    setTxt('pp-days', timed ? (stats.totalHours / 24).toFixed(1) : '—');
+    setTxt('pp-avg-time', timed ? formatTimeString(avg) : '—');
+    setTxt('pp-days-flown', stats.tripsCount);
     setTxt('pp-total-flights-box', stats.completedFlights);
     setTxt('pp-dom', stats.domCount);
     setTxt('pp-int', stats.intCount);
@@ -214,19 +231,50 @@ function renderDashboard(stats) {
     setTxt('pp-avg-flights', stats.avgFlightsPerYear);
     setTxt('pp-timezones', stats.timezonesCrossed);
 }
+function matchesFlight(flight, query) {
+    const key = query.toUpperCase().replace(/[\s-]/g, '');
+    if (!key) return true;
+    return [
+        flight.origin_code, flight.dest_code, (flight.origin_code || '') + (flight.dest_code || ''),
+        (flight.airline || '') + (flight.flight_number || ''), airlineDB[flight.airline],
+    ].some(value => value && String(value).toUpperCase().replace(/[\s-]/g, '').includes(key));
+}
+
+const flightSearch = document.getElementById('flight-search');
+const searchToggle = document.getElementById('search-toggle');
+searchToggle.addEventListener('click', () => {
+    const opening = searchToggle.getAttribute('aria-expanded') !== 'true';
+    document.getElementById('flight-search-panel').classList.toggle('hidden', !opening);
+    searchToggle.setAttribute('aria-expanded', String(opening));
+    searchToggle.textContent = opening ? '關閉' : '搜尋';
+    if (opening) flightSearch.focus();
+    else {
+        flightSearch.value = '';
+        if (lastFlightStats) renderFlightList(lastFlightStats.timeline);
+    }
+});
+flightSearch.addEventListener('input', () => {
+    if (lastFlightStats) renderFlightList(lastFlightStats.timeline);
+});
+
 function renderFlightList(timeline) {
-    document.getElementById('recent-log-count').textContent = timeline.length + ' logs';
-    document.getElementById('flight-list').innerHTML = timeline.map((f, i) => {
+    const query = flightSearch.value.trim();
+    let matches = 0;
+    // Keep timeline indices so search results point to the original map features.
+    const cards = timeline.map((f, i) => {
+        if (!matchesFlight(f, query)) return '';
+        matches++;
         const logo = getAirlineLogoUrl(f.airline);
         const logoImage = logo ? '<img src="' + logo + '" alt="" loading="lazy" onerror="this.remove()">' : '';
         const route = escapeHtml(f.origin_code) + ' ✈ ' + escapeHtml(f.dest_code);
-        const caption = escapeHtml([f.airline, f.flight_number].filter(Boolean).join(' '));
+        const caption = escapeHtml([f.airline, f.flight_number].filter(Boolean).join(''));
+        const identity = [escapeHtml(f.flight_date), caption, route, 'ID ' + escapeHtml(f.id)].join(' ');
         const distance = f.distance == null ? '—' : Math.round(f.distance).toLocaleString() + ' km';
         const details = [escapeHtml(f.flight_date), formatTimeString(f.flight_hours), distance].filter(Boolean).join(' · ');
         return `
             <article class="flight-card bg-white/5 rounded-xl cursor-pointer" data-route="r-${i}">
                 <div class="flight-card-top">
-                    <button type="button" class="flight-route-button">
+                    <button type="button" class="flight-route-button" aria-label="定位 ${identity}">
                         <span class="flight-airline-logo" aria-hidden="true">${escapeHtml(f.airline?.slice(0, 3) || '✈')}${logoImage}</span>
                         <span class="flight-route-details">
                             <span class="flight-airports">${route}</span>
@@ -234,8 +282,8 @@ function renderFlightList(timeline) {
                         </span>
                     </button>
                     <div class="flight-actions">
-                        <button type="button" class="flight-action" data-edit-flight="${escapeHtml(f.id)}" aria-label="編輯航班" title="編輯航班">✏️</button>
-                        <button type="button" class="flight-action" data-delete-flight="${escapeHtml(f.id)}" aria-label="刪除航班" title="刪除航班">🗑️</button>
+                        <button type="button" class="flight-action" data-edit-flight="${escapeHtml(f.id)}" aria-label="編輯航班 ${identity}" title="編輯航班">✏️</button>
+                        <button type="button" class="flight-action" data-delete-flight="${escapeHtml(f.id)}" aria-label="刪除航班 ${identity}" title="刪除航班">🗑️</button>
                     </div>
                 </div>
                 <div class="flight-card-meta">
@@ -244,6 +292,9 @@ function renderFlightList(timeline) {
                 </div>
             </article>`;
     }).reverse().join('');
+    document.getElementById('recent-log-count').textContent = (query ? matches + '/' : '') + timeline.length + ' 班';
+    const empty = query ? '找不到航班，請更換關鍵字或年份。' : '尚無航班，使用「＋」新增紀錄。';
+    document.getElementById('flight-list').innerHTML = cards || '<p class="empty-state-card">' + empty + '</p>';
 }
 
 document.getElementById('flight-list').addEventListener('click', event => {
