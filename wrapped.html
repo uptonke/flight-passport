@@ -12,6 +12,8 @@
     <script defer src="assets/js/15-flight-geometry.js"></script>
     <script defer src="assets/js/18-flight-stats.js"></script>
     <script defer src="assets/js/wrapped-map.js"></script>
+    <script defer src="assets/js/wrapped-globe.js"></script>
+    <script defer src="assets/js/wrapped-pass.js"></script>
     <script defer src="assets/js/wrapped.js"></script>
 </head>
 <body>
@@ -51,12 +53,22 @@
             <div class="atlas">
                 <div class="map-heading">
                     <h2>航線回放 <i>Replay</i></h2>
-                    <span id="mapped"></span>
+                    <div class="view-options">
+                        <span id="mapped"></span>
+                        <button id="switchView" hidden>平面地圖</button>
+                    </div>
                 </div>
-                <svg id="chart" role="img" aria-label="依起飛順序繪製的航線圖，文字紀錄見下方飛行日誌"></svg>
+                <div class="world">
+                    <div id="globe" hidden aria-hidden="true">
+                        <canvas id="earth"></canvas>
+                        <canvas id="trails"></canvas>
+                        <small>NASA / NOAA · Black Marble 2012</small>
+                    </div>
+                    <svg id="chart" role="img" aria-label="依起飛順序繪製的航線圖，文字紀錄見下方飛行日誌"></svg>
+                </div>
                 <div class="player">
                     <div class="readout">
-                        <div><strong id="pair"></strong><div id="detail"></div></div>
+                        <div><strong id="pair"></strong><div id="cities"></div><div id="detail"></div></div>
                         <span id="sequence"></span>
                     </div>
                     <div id="controls">
@@ -67,23 +79,29 @@
                 </div>
             </div>
         </section>
-        <article>
-            <section id="distance">
+        <section id="distance">
+            <div class="mileage">
                 <h2>飛行里程 <i>Distance</i></h2>
-                <svg viewBox="-105 -105 210 210" fill="none" stroke="currentColor" stroke-width=".5" aria-hidden="true">
-                    <g transform="rotate(-23.4)">
-                        <circle r="99"/>
-                        <ellipse rx="78" ry="99"/>
-                        <ellipse rx="44" ry="99"/>
-                        <path d="M0 -99V99 M-99 0H99 M-92 -36H92 M-92 36H92 M-69 -71H69 M-69 71H69"/>
-                        <ellipse rx="99" ry="10" stroke="#b67316" stroke-width="2"/>
-                    </g>
-                </svg>
                 <p id="km" aria-hidden="true"></p>
                 <p id="total" class="sr-only"></p>
                 <p id="comparison"></p>
                 <p id="coverage"></p>
                 <p id="partial" hidden>部分航線資料無法載入。<button id="reload">重試</button></p>
+                <div class="horizon" aria-hidden="true">
+                    <div class="surface"></div>
+                    <svg viewBox="0 0 1000 180" preserveAspectRatio="none" fill="none">
+                        <path d="M0 170 Q500 -118 1000 170" stroke="#fff6" stroke-dasharray="2 6"/>
+                        <path id="arc" d="M0 170 Q500 -118 1000 170" stroke="#ffda8b" pathLength="1" stroke-dasharray="1"/>
+                    </svg>
+                </div>
+            </div>
+        </section>
+        <article>
+            <section id="favorite">
+                <h2>你最常降落的機場</h2>
+                <strong id="homeCode"></strong>
+                <p id="homeCity"></p>
+                <p id="visits"></p>
             </section>
             <section class="spread">
                 <div>
@@ -93,25 +111,34 @@
                 </div>
                 <div id="fleet">
                     <h2>機隊 <i>Fleet</i></h2>
+                    <p id="companion"></p>
                     <div id="rankings"></div>
                 </div>
             </section>
             <section class="journal">
                 <h2>飛行日誌 <i>Logbook</i></h2>
-                <p id="longest"></p>
+                <div id="highlight">
+                    <p>已知最長航段</p>
+                    <strong id="longest"></strong>
+                    <p id="longestDetail"></p>
+                    <button id="revisit">回放這段旅程 ↗</button>
+                </div>
                 <ol id="history"></ol>
                 <button id="more">顯示更多航班</button>
             </section>
         </article>
         <section class="arrival">
-            <div class="stamp">
-                <span>FLIGHT PASSPORT</span>
-                <b id="period"></b>
-                <span>✈ &nbsp; ARRIVED &nbsp; ✈</span>
+            <div class="farewell">
+                <h2>平安抵達</h2>
+                <p id="summary"></p>
+                <div id="actions" hidden>
+                    <a id="save">下載登機證</a>
+                    <button id="share" hidden>分享圖片</button>
+                </div>
+                <p id="shareStatus" role="status"></p>
+                <a class="return" href="./">返回飛行紀錄</a>
             </div>
-            <h2>平安抵達</h2>
-            <p id="summary"></p>
-            <a href="./">返回飛行紀錄</a>
+            <img id="pass" width="960" height="1360" alt="本期飛行回顧紀念登機證" hidden>
         </section>
     </main>
 </body>

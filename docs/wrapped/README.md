@@ -1,42 +1,47 @@
-# Flight Wrapped
+# Flight Wrapped 飛行回顧
 
-[Desktop scroll sequence](desktop.jpg) · [Mobile WebKit sequence](webkit.jpg)
+[桌機捲動畫面](desktop.jpg) · [行動版 WebKit](webkit.jpg) · [紀念登機證預覽](pass.jpg)
 
-## Design brief
+從首頁「飛行回顧」進入 `wrapped.html`。頁面沿用 Supabase 登入檢查、航班分頁讀取、軌跡批次快取、機場字典、Turf 航線計算及 `18-flight-stats.js`。預設顯示全部年份，切換年份會更新所有章節與下載圖片。前端不讀取備份檔。
 
-Self-authored under explicit creative delegation. Keep the application's Traditional Chinese labels, airport codes and English aviation type. Introduce a silver aircraft at daybreak, then put the reader's own routes at the centre of the story. The editorial chapters leave enough time to explore the log. The map gets the longest scroll span. The last screen holds a passport stamp and a way home.
+## 設計與實作
 
-| Moment | Treatment |
+依照使用者授權自行規劃，延續 [Scroll Craft](https://github.com/nateherkai/scroll-craft/tree/75d81f74e83692add18cd7a8a8e078b8a887a579) 的分層構圖及分段視覺驗證方式。使用原生捲動、CSS、SVG、WebGL 與 Canvas，不載入外部動畫引擎。
+
+| 章節 | 互動與資料 |
 | --- | --- |
-| Anticipation | Sky and unbranded aircraft move independently around a fixed title. The portrait layout places the aircraft below it. |
-| Recognition | A moving point traces the selected period's routes in chronological order. Wind back the accumulated network with the slider or step through one flight at a time. |
-| Scale | The distance counts up on a light page alongside the equator comparison, duration and coverage. |
-| Discovery | Airport, airline and aircraft rankings lead into the dated log. Expand it eight flights at a time. |
-| Arrival | A tilted entry stamp closes the selected period. |
+| 啟程 | 雲層、機身各自移動。直式構圖把飛機放在標題下方。 |
+| 航線回放 | 捲動逐段畫出航跡。拖曳滑桿或按左右鍵逐班回看。可在夜間地球與平面地圖之間切換。 |
+| 飛行里程 | 進入章節後，數字與地平線弧線同步推進。即使停止捲動，數字仍會到達實際總里程。顯示時長與兩者的資料涵蓋率。 |
+| 足跡與機隊 | 以抵達次數選出最常降落的機場，保留並列。只抵達一次時省略此章節。另列機場起降合計、航空公司與機型統計。 |
+| 飛行日誌 | 從最長已知航段返回對應的地圖位置，逐批展開八筆紀錄。 |
+| 抵達 | 在裝置上產生 960 × 1360 PNG。預覽、下載與系統分享共用同一張圖片，只放期間及彙總數值。圖片不含旅客識別資料、機場代碼、個別航班、座位或日期。需使用者主動操作才會開啟分享，未支援檔案分享時可下載。 |
 
-## Integration
+## 地理與效能
 
-- `wrapped.html` uses the existing Supabase session check, metadata pagination, batched track cache, airport dictionary, Turf geometry and dashboard calculations. It reads no backup files. The dashboard and Wrapped both load `18-flight-stats.js`. Wrapped starts at all time and its selector filters the entire story independently of dashboard state.
-- `wrapped-map.js` projects the shared route parts over an equirectangular land mask. The largest unused longitude gap sets the seam. The display rounds projected coordinates to four decimals. Distances use the original geometry. The replay distinguishes recorded tracks from airport-based estimates. Flights without geometry stay in the log. The marker represents progress along the projected path, not elapsed flight time.
-- `wrapped.js` and `wrapped.css` run only on this page. Native scrolling drives sticky stages and frame-coalesced updates. Only the active route needs a new dash length. Reduced motion removes the extra scroll spans, shows totals and the completed map immediately, and retains manual replay. Short viewports also use unpinned scenes.
-- All-time replay loads tracks for the entire selection before displaying it. Initial cost grows with track count and point density. The log is paginated in memory. The three local visual assets total about 350 KiB and the plane uses native lazy loading. The existing Turf and Supabase CDN dependencies still apply.
+- `wrapped-globe.js` 在回放區接近畫面時才初始化。使用正射投影及同一組相機座標基底來繪製夜景與航跡。相機沿較短的經度方向移動，長途航線維持較遠的視角。地球背面會遮住航線，可切換至平面地圖看全貌。
+- 只在繪製球面時簡化密集的 GPS 軌跡，保留各段端點與斷點，里程仍以原始幾何計算。動態標記代表路徑進度，不代表實際飛行時刻或高度。上傳航跡與估算航線有不同標示，沒有座標的航班仍會列入日誌。
+- `wrapped-map.js` 以等距圓柱投影呈現平面航線，將接縫設在航線經度的最大空隙。無法建立 WebGL、失去繪圖環境或載入夜景失敗時保留平面圖。「減少動態效果」預設直接顯示完整平面圖與里程，仍可手動回放。矮螢幕取消捲動固定。
+- 畫布長邊上限為 1,100 像素。相機停止後不持續重繪。新圖檔約 481 KiB，抵達場景延後載入。首次載入仍需取得所選期間的航跡，資料量大時需要較長時間。新腳本和圖片只用於回顧頁。
 
-## Sources
+## 圖片與授權
 
-The aircraft and cloud layers are original AI-generated illustrations encoded as WebP. They do not describe an aircraft in the user's log. The PNG is a rasterization of [Natural Earth 1:50m land](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_land.geojson), [public domain](https://www.naturalearthdata.com/about/terms-of-use/). Coastlines are generalized and the projection stretches polar regions.
+- [NASA Earth Observatory 夜間地球原圖](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/79000/79765/dnb_land_ocean_ice.2012.3600x1800.jpg) 由 Robert Simmon 製作，使用 Suomi NPP VIIRS 資料，來源為 NASA Earth Observatory / NOAA NGDC。2012 年合成影像已轉為本機 WebP，供夜景底圖與裝飾性地平線使用，非即時天氣或航班當下的光照。[NASA 圖像使用指引](https://www.nasa.gov/nasa-brand-center/images-and-media/)
+- 平面地圖來自 [Natural Earth 1:50m land](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_land.geojson)，屬[公眾領域](https://www.naturalearthdata.com/about/terms-of-use/)。海岸線經簡化，投影在高緯度有形變。
+- 雲層、無品牌飛機與抵達機場為生成式情境插圖，不代表實際執飛機型或特定機場。未新增執行期套件、金鑰、付費服務或變更專案授權。
 
-[Scroll Craft at 75d81f7](https://github.com/nateherkai/scroll-craft/tree/75d81f74e83692add18cd7a8a8e078b8a887a579) informed the approach and visual checks. Its local fingerprint registry was empty. Native CSS, SVG and a page-specific scroll handler cover these scenes without the engine or video tools. No new runtime packages, remote imagery, credentials, paid services or changes to the project license.
+## 本機驗證
 
-## Local validation
+使用本機 HTTP 伺服器與 Playwright，攔截 Supabase 的登入與讀取請求，以儲存庫 12 月 14 日備份中的 40 筆紀錄回應。載入既有 Turf 和機場字典的本機副本。測試過程不連線寫入正式資料庫。請勿公開含備份檔的測試伺服器。
 
-Serve the repository root over HTTP. Open the dashboard and follow the Wrapped link. To reproduce the visual checks without production access, intercept the Supabase client script in a browser test and supply a session, paged metadata and track responses from the same local records. Serve the application's pinned Turf and airport dictionary responses locally. Do not publish an HTTP server containing backups.
+- Chromium 1440×900、375×812 及 Linux WebKit 26.5 390×844 擷取啟程、航跡及里程的開始、中段與結束畫面，另檢視足跡、日誌及抵達。增加 Chromium 320×568、768×1024、1280×720、844×390 排版檢查。
+- 使用獨立球面距離計算及時長加總，六個年份和全部年份均吻合。全部年份為 112,853 km、151 小時 27 分鐘。測試滑鼠滾輪、觸控捲動、按鈕、鍵盤、快速切換年份、最長航段重播、地圖切換、日誌展開、空資料、單筆紀錄、時長為零、缺值和未登入狀態。
+- 初測發現 WebKit 第一次顯示地球時可能缺少底圖，以及捲動中改變減少動態偏好時，Chromium 的版面與回放進度可能不同步。分別加入進入可見範圍時重繪及版面尺寸監聽，重跑確認。
+- 在 Chromium 停用 WebGL 測試平面回放，另模擬驗證、航班讀取、軌跡與 Turf 載入失敗。首頁測試刻意阻擋 Mapbox 及航空公司圖示，搜尋、里程及回顧入口仍可操作。
+- 下載全部年份與 2017 年的 PNG，比對尺寸與內容。以模擬的 Web Share API 檢查單一 PNG 檔案及取消流程，沒有送出圖片。
+- 最後一次本機 Chromium 375×812 滾輪回放取樣 99 個動畫影格間隔，中位數 16.7 ms，第 95 百分位數 16.8 ms，該段沒有觀察到長任務。測試結果受主機負載影響，較早的測試也曾量到第 95 百分位數 33.3 ms。這些數值只代表本機特定捲動區間。
+- 通過 JavaScript 語法檢查、14 項 Node 測試與 2 項 Python 備份測試。這次未使用實體 iPhone 或正式 Supabase 帳號，仍需真機確認 Safari 網址列收合、分享面板及長時間滑動表現。
 
-- The local Playwright runs used the 40 records in the repository's December 14 backup and mocked auth and read responses. An independent haversine sum over the tracks and a duration sum matched all six years and all time. The dashboard also showed 112,853 km. The all-time view showed 151h 27m.
-- Chromium at 1440×900 and 375×812 and Linux WebKit 26.5 at 390×844 were captured at entry, middle and exit of the hero, replay and counter, plus the network, journal and close. Additional Chromium layout checks covered 320×568, 768×1024, 1280×720 and 844×390. Early captures showed broken strokes at desktop scale. Using the same SVG units for dashes and geometry fixed the issue in the attached rerun.
-- Tested touch scrolling via Chromium input events, wheel scrolling, tap controls, keyboard range input, live reduced-motion switching, all log pages, empty records, one flight, missing fields, true zero duration and signed-out entry. Simulated auth, metadata, track and Turf failures in Chromium. Normal Wrapped fixture runs showed no console errors or failed requests. The isolated dashboard run deliberately blocked Mapbox and remote airline logos. Search, totals and navigation still worked.
-- A 375×812 Chromium wheel pass across the map sampled 99 animation-frame intervals with a 16.7 ms median and 16.8 ms p95. No long tasks were observed in that interval. The sum of layout-shift entries there was below 0.001. These local observations do not measure production load time or physical-device performance.
-- All scripts passed Node syntax checks. The Node suite passed 11 tests and the Python backup suite passed two. No physical iPhone, live Supabase session or production deployment was used. Before release, check iOS Safari with the address bar expanding and collapsing and confirm sign-in on the intended host.
+## 回復
 
-## Rollback
-
-Revert the feature commit as a unit so that the dashboard script order and statistics implementation return together. No database, backup or configuration changes need reversal.
+整筆還原本次升級的提交即可回到上一版平面回放。無須異動資料庫、登入設定或備份。

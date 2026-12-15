@@ -111,8 +111,8 @@ h1 i { font-size: 1.04em }
     display: grid;
     grid-template-rows: auto 1fr auto;
     gap: 16px;
-    padding: 5vh var(--gutter);
-    height: max(480px, var(--stage));
+    padding: 3vh var(--gutter);
+    height: max(550px, var(--stage));
 }
 h2 { font-size: clamp(26px, 4vw, 60px); line-height: 1.2; letter-spacing: -.035em }
 h2 i { display: block; color: #406480 }
@@ -134,11 +134,11 @@ h2 i { display: block; color: #406480 }
 #replay { width: 100%; margin: 0; height: 44px; accent-color: var(--gold); cursor: ew-resize }
 article { background: #f7f5ef; color: var(--night); padding: 0 var(--gutter); overflow-wrap: anywhere }
 article section { padding-block: clamp(56px, 9vw, 148px) }
-#distance { border-bottom: 1px solid #8796a0 }
+
 #km { font-size: min(12vw, 178px); font-weight: 600; letter-spacing: -.07em; line-height: 1.25; margin: 24px 0 }
 #comparison { font-size: clamp(20px, 2.8vw, 44px); font-weight: 500 }
-#coverage, #network, #longest, #partial { margin-top: 16px; color: #38556a }
-#coverage { font-size: 14px }
+#network, #companion { margin-top: 16px; color: #38556a }
+
 .spread { display: grid; gap: 64px }
 h3 { font-size: 14px; color: #38556a; margin: 32px 0 12px }
 .rank, li {
@@ -155,34 +155,6 @@ ol { margin-block: 32px }
 li { grid-template-columns: 1fr 1fr; gap: 4px; font-size: 14px }
 li :nth-child(even) { text-align: right }
 li b { font-size: 20px }
-.arrival {
-    min-height: var(--stage);
-    padding: 72px var(--gutter);
-    background: linear-gradient(var(--night),transparent 24%,transparent 50%,var(--night) 86%), url(../wrapped/sky.webp) center/cover;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    text-align: center;
-}
-.stamp {
-    width: min(68vw, 300px);
-    aspect-ratio: 1;
-    border: 6px double;
-    border-radius: 50%;
-    display: grid;
-    place-content: center;
-    transform: rotate(-12deg);
-    color: var(--gold);
-    background: #071929eb;
-    margin-bottom: auto;
-    letter-spacing: .12em;
-    font-size: 14px;
-}
-.stamp b { border-block: 2px solid; font-size: clamp(28px, 7vw, 44px); margin: 12px 0; letter-spacing: -.04em }
-.arrival h2 { margin-top: 110px; letter-spacing: .12em }
-.arrival a { margin-top: 12px }
 @media (min-width: 768px) {
     :root { --bar: 72px }
     .brand { font-size: 18px }
@@ -200,7 +172,7 @@ li b { font-size: 20px }
 }
 @media (prefers-reduced-motion: no-preference) and (min-height: 620px) {
     #departure { height: calc(var(--stage) + 38vh) }
-    #routes { height: calc(var(--stage) + 150vh) }
+    #routes { height: calc(var(--stage) + 215vh) }
     .cover, .atlas { position: sticky; top: var(--bar) }
 }
 @media (max-height: 619px) {
@@ -210,21 +182,6 @@ li b { font-size: 20px }
 
 #comparison { white-space: pre-line }
 #km.unknown { font-size: clamp(24px, 6vw, 80px) }
-#distance { position: relative; isolation: isolate }
-#distance svg {
-    position: absolute;
-    width: min(40vw, 450px);
-    bottom: 6%;
-    right: 0;
-    z-index: -1;
-    color: #7197ae;
-    opacity: .5;
-}
-#chart { mask-image: linear-gradient(transparent, black 12%, black 88%, transparent) }
-@media (max-width: 680px) {
-    #distance svg { width: 44vw; bottom: 23%; opacity: .34 }
-    .stamp { letter-spacing: .06em }
-}
 @media (min-width: 680px) and (max-aspect-ratio: 11/10) {
     .jet { width: 78%; top: 48% }
     h1 { font-size: min(16vw, 11vh) }
@@ -242,3 +199,132 @@ li b { font-size: 20px }
 }
 #sequence { white-space: nowrap }
 #pair, #detail { overflow-wrap: anywhere }
+
+/* Load the later photographic plates as their chapters approach. */
+#distance.ready { --planet: url(../wrapped/night.webp) }
+.arrival.ready { --runway: url(../wrapped/arrival.webp) }
+#routes { background: linear-gradient(var(--night), #030b19 15% 80%, var(--night)) }
+.atlas { grid-template-rows: auto minmax(0,1fr) auto }
+.view-options { min-height: 70px; text-align: right; display: grid; justify-items: end; gap: 4px }
+#switchView { font-size: 14px; color: var(--gold); padding: 4px 16px }
+.world { position: relative; margin-inline: calc(-1 * var(--gutter)); overflow: hidden }
+#globe, #globe canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+#globe canvas { mask-image: linear-gradient(transparent, black 5% 95%, transparent) }
+#globe small {
+    position: absolute;
+    left: var(--gutter);
+    bottom: 0;
+    font: 12px monospace;
+    color: #c1d3e4;
+    text-shadow: 0 1px 3px #000;
+}
+#cities { color: var(--gold); font: 16px system-ui, sans-serif; min-height: 1.6em }
+#detail { color: #ccdbe5; margin-top: 4px }
+#sequence { font-variant-numeric: tabular-nums }
+#distance { background: var(--night); text-align: center }
+.mileage {
+    min-height: max(540px, var(--stage));
+    position: relative;
+    padding: clamp(40px, 11vh, 130px) var(--gutter) max(196px, 36vh);
+    overflow: hidden;
+    isolation: isolate;
+    --progress: 1;
+}
+.mileage h2 i { color: #abccdf }
+#km { font-size: min(13vw, 17vh, 176px); line-height: 1.1; color: var(--gold) }
+#coverage, #partial { font-size: 14px; margin-top: 12px; color: #ccdbe5 }
+.horizon {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: max(180px, 33vh);
+    left: 0;
+    background: radial-gradient(ellipse 65% 63% at 50% 65%, #ffde90 0%, #ff904d 44%, transparent 100%);
+    z-index: -1;
+    transform: translateY(calc(12% - var(--progress)*12%));
+}
+.surface {
+    position: absolute;
+    inset: 22% -15% -100%;
+    border-radius: 50%;
+    background: linear-gradient(transparent, var(--night) 44%), var(--planet, none);
+    background-size: 100% 100%, 140% auto;
+    background-repeat: no-repeat;
+    background-position-y: top, top;
+    background-position-x: center, calc(35% + 60% * var(--progress));
+    border-top: 3px solid #fff5d5;
+    box-shadow: 0 -5px 24px #ffd285;
+}
+.horizon svg { width: 100%; height: 40%; stroke-width: 2 }
+#favorite {
+    border-bottom: 1px solid #8796a0;
+    text-align: center;
+    padding-block: clamp(60px, 14vh, 160px);
+}
+#favorite h2 { font-size: clamp(20px, 3vw, 40px) }
+#homeCode { font: bold min(29vw, 230px)/1.22 'Courier New', monospace; letter-spacing: -.07em }
+#homeCode.tied { font-size: min(13vw, 96px) }
+#homeCity { font-size: clamp(24px, 4vw, 56px); color: #935022 }
+#visits { margin-top: 12px }
+#highlight { margin-top: 36px; color: #38556a }
+#longest { display: block; color: var(--night); font: bold clamp(36px, 10vw, 96px) monospace; letter-spacing: -.06em; margin-block: 8px }
+#longestDetail { font-family: monospace; font-size: clamp(14px, 2vw, 20px) }
+#revisit { margin-top: 20px; font-size: 16px; color: #22496a }
+.arrival {
+    min-height: calc(100vh - var(--bar));
+    padding: 44px var(--gutter);
+    position: relative;
+    isolation: isolate;
+    text-align: center;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+}
+.arrival::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(transparent 42%, #061526 76%), var(--runway, none) 75% center / cover;
+}
+#pass { width: min(68vw, 38vh, 420px); height: auto; border-radius: 16px; filter: drop-shadow(0 12px 32px #020b1890); transform: rotate(-4deg) }
+.arrival h2 { letter-spacing: .12em }
+#summary { margin-block: 16px; font-size: clamp(14px, 1.6vw, 20px) }
+#actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap }
+#save { background: var(--gold); border-color: var(--gold); font-weight: 700; color: var(--night) }
+.arrival .return { border: none; margin-top: 12px; color: #d2e8f7 }
+#shareStatus { margin-top: 8px; font-size: 14px }
+@media (min-width: 850px) {
+    .arrival { flex-direction: row-reverse; justify-content: space-evenly; align-items: end; padding-block: 10vh }
+    .arrival::before { background: linear-gradient(transparent 55%, #061526 82%), var(--runway, none) 72% center / cover }
+    #pass { width: min(31vw, 55vh, 455px); align-self: center }
+    .farewell { max-width: 50% }
+}
+
+.counting #comparison { opacity: 0; transition: none }
+#comparison { transition: opacity .16s ease-out }
+#shareStatus:empty { display: none }
+#pass { min-width: 0 }
+#cities { overflow-wrap: anywhere }
+#cities:empty { display: none }
+@media (min-width: 960px) and (min-aspect-ratio: 5/4) {
+    .atlas {
+        grid-template-columns: minmax(305px, 35%) minmax(0,1fr);
+        grid-template-rows: 1fr 1fr;
+        gap: 40px;
+        padding-right: 2vw;
+    }
+    .map-heading { align-self: end; display: block }
+    .map-heading i { display: block; margin: 0 0 16px }
+    .view-options { min-height: 44px; display: flex; align-items: center; gap: 20px }
+    .world { grid-area: 1 / 2 / -1 / 3; margin: 0 }
+    .player { align-self: start; border-top: 1px solid #ffffff40; padding-top: 24px }
+    #pair { font-size: min(3vw, 48px) }
+    .readout { align-items: baseline }
+    #globe small { left: 8px }
+}
+@media (prefers-reduced-motion: reduce) {
+    #comparison { transition: none }
+}
