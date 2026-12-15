@@ -27,7 +27,7 @@
     }
 }
 
-@media (max-width: 767px), (max-height: 540px) {
+@media (max-width: 767px), (max-height: 720px) {
     #dash-content {
         overflow-y: auto;
         overscroll-behavior-y: contain;
@@ -92,10 +92,10 @@
 }
 
 .stat-card-label {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    color: rgba(255,255,255,0.45);
+    color: var(--text-secondary);
     letter-spacing: 0.04em;
 }
 
@@ -241,4 +241,22 @@
 
 .icon-action-btn:hover {
     opacity: 1;
+}
+
+#main-dashboard { font-variant-numeric: tabular-nums; }
+.flight-airports, .flight-departure {
+    font-family: ui-monospace, Consolas, monospace;
+    letter-spacing: .025em;
+}
+.flight-departure { color: #7dd3fc; font-size: .75rem; }
+.flight-card { border-left: 2px solid transparent; }
+.flight-card:focus-within, .flight-card:hover { border-left-color: var(--accent-sky); }
+#flight-search::placeholder { color: #cbd5e1; }
+@media (max-width: 360px) {
+    .flight-route-button { gap: 4px; }
+    .flight-airports { font-size: .85rem; }
+}
+@media (min-width: 768px) {
+    #dash-content:has(#search-toggle[aria-expanded="true"]) { overflow-y: auto; }
+    #dash-content:has(#search-toggle[aria-expanded="true"]) #flight-list { flex: none; overflow: visible; }
 }

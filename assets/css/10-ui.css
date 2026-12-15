@@ -143,3 +143,34 @@ html {
     opacity: 1;
     transform: translateY(-1px);
 }
+
+.app-dialog .text-gray-500 { color: #b6c2d3; }
+#passportModal { font-variant-numeric: tabular-nums; }
+#passportModal .grid > * { min-width: 0; }
+.trend-panel {
+    padding: 16px;
+    background: rgba(255,255,255,.05);
+    border-radius: var(--radius-md);
+}
+.trend-panel h4 { font-size: .875rem; font-weight: 700; }
+.trend-panel p { color: #cbd5e1; font-size: .875rem; margin: 4px 0 12px; }
+.trend-plot { position: relative; height: 160px; }
+.trend-panel summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+    color: var(--accent-sky);
+    font-size: .875rem;
+    cursor: pointer;
+}
+.trend-panel summary::after { content: '＋'; }
+.trend-panel details[open] summary::after { content: '−'; }
+.trend-panel table { width: 100%; font-size: .875rem; }
+.trend-panel th { text-align: left; }
+.trend-panel td { text-align: right; }
+.trend-panel tr { height: 32px; border-top: 1px solid var(--panel-border-strong); }
+@media (prefers-reduced-motion: reduce) {
+    html, .app-dialog, #dash-content { scroll-behavior: auto; }
+    #main-dashboard, .glass-panel, .passport-nav-link { transition: none; }
+}

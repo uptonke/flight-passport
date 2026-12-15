@@ -87,6 +87,7 @@ window.toggleModal = function (id) {
     }
     modal.showModal();
     if (id === 'passportModal') {
+        modal.querySelector('.modal-panel').scrollTop = 0;
         if (lastFlightStats) renderChartsAndLists(lastFlightStats);
         void loadPassportCharts();
     }
@@ -325,8 +326,4 @@ window.exportCSV = function () {
     link.download = 'flights.csv';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 0);
-};
-
-window.importCSV = function (event) {
-    if (event.target.files[0]) alert('匯入功能尚未實作');
 };

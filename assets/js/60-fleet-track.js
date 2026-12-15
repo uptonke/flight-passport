@@ -6,7 +6,7 @@ let fleetPopup = null;
 
 function updateFleetButton() {
     const button = document.getElementById('btn-fleet-radar');
-    button.textContent = isFleetRadarOn ? '🟢 關閉機隊雷達' : '🛸 啟動全機隊雷達';
+    button.textContent = routeAnimationMode === 'static' ? '機隊雷達 · 靜態模式暫停' : isFleetRadarOn ? '🟢 關閉機隊雷達' : '🛸 啟動全機隊雷達';
     button.classList.toggle('text-gray-300', !isFleetRadarOn);
     button.classList.toggle('text-green-400', isFleetRadarOn);
 }
@@ -18,6 +18,10 @@ window.toggleFleetRadar = async function () {
         return;
     }
 
+    if (routeAnimationMode === 'static') {
+        setMapStatus('靜態模式已暫停機隊雷達，請先切換航線模式');
+        return;
+    }
     const version = ++fleetRunVersion;
     isFleetRadarOn = true;
     updateFleetButton();

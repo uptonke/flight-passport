@@ -77,8 +77,9 @@ function renderChartsAndLists(stats) {
             const name = id.startsWith('airlines') ? airlineDB[key] : id === 'airports' ? airportDB[key]?.city : null;
             return `<div class="flex items-center text-sm">
                 ${logo ? '<img src="' + logo + '" alt="" loading="lazy" onerror="this.remove()" class="w-6 h-6 rounded-full bg-white/5 p-1 mr-3 shrink-0">' : ''}
-                <div class="w-32 sm:w-48 font-bold truncate pr-2">${escapeHtml([key, name].filter(Boolean).join(' '))}</div>
-                <div class="flex-1 min-w-0"><div class="${color} h-6 rounded-r-md flex items-center px-2 text-xs font-bold" style="width:${value / maximum * 100}%">${value}</div></div>
+                <div class="w-2/5 min-w-0 font-bold truncate pr-2">${escapeHtml([key, name].filter(Boolean).join(' '))}</div>
+                <div class="flex-1 min-w-0"><div class="${color} h-2 rounded-r-md" style="width:${value / maximum * 100}%"></div></div>
+                <span class="pl-2 text-xs font-bold">${value.toLocaleString()}${id.endsWith('-dist') ? ' km' : ''}</span>
             </div>`;
         }).join('');
     }
@@ -86,31 +87,47 @@ function renderChartsAndLists(stats) {
     renderPreference('class', stats.seatStats.class, { Economy: '#3b82f6', 'Premium Economy': '#8b5cf6', Business: '#f59e0b', 'First Class': '#ef4444' });
     renderPreference('seat', stats.seatStats.type, { Window: '#22c55e', Middle: '#f97316', Aisle: '#06b6d4' });
     document.getElementById('stat-exit-row').textContent = stats.seatStats.exitRows;
-    if (!window.Chart) return;
+    const hours = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0') + ':00');
+    const months = Array.from({ length: 12 }, (_, m) => (m + 1) + '月');
+    const years = Object.keys(stats.yearlyDist).sort();
+    const measuredYears = new Set(stats.timeline.filter(f => f.distance != null).map(f => f.flight_date?.slice(0, 4)));
+    const distances = years.map(year => measuredYears.has(year)
+        ? Math.round(stats.yearlyDist[year]) : null);
+    renderTrend('takeoff', hours, stats.takeoffStats, '班', '#38bdf8');
+    renderTrend('landing', hours, stats.landingStats, '班', '#34d399');
+    renderTrend('yearly', years, distances, 'km', '#facc15', stats.pendingDistances > 0);
+    renderTrend('monthly', months, stats.monthlyCount, '班', '#38bdf8');
+}
 
-    for (const [id, data, day, night] of [
-        ['chart-takeoff', stats.takeoffStats, 'rgba(250,204,21,0.6)', 'rgba(56,189,248,0.6)'],
-        ['chart-landing', stats.landingStats, 'rgba(34,197,94,0.6)', 'rgba(126,87,194,0.6)'],
-    ]) {
-        updateReportChart(id, {
-            type: 'polarArea',
-            data: {
-                labels: Array.from({ length: 24 }, (_, hour) => hour + ':00'),
-                datasets: [{ data, backgroundColor: data.map((_, hour) => hour >= 6 && hour <= 17 ? day : night), borderWidth: 0 }],
+function trendSummary(labels, values, unit) {
+    const peak = Math.max(0, ...values);
+    if (!peak) return '尚無可統計資料';
+    const tied = labels.filter((_, index) => values[index] === peak);
+    const lead = tied.length > 3 ? tied[0] + ' 等 ' + tied.length + ' 項並列' : tied.join('、');
+    return '最高 ' + lead + ' · ' + peak.toLocaleString() + ' ' + unit;
+}
+
+function renderTrend(id, labels, values, unit, color, pending = false) {
+    const canvas = document.getElementById('chart-' + id);
+    const table = document.getElementById('values-' + id);
+    const available = !pending && values.some(value => value > 0);
+    document.getElementById('summary-' + id).textContent = pending ? '里程待確認' : trendSummary(labels, values, unit);
+    table.parentElement.hidden = !available;
+    table.innerHTML = available ? labels.map((label, i) =>
+        `<tr><th scope="row">${escapeHtml(label)}</th><td>${values[i] == null ? '—' : values[i].toLocaleString() + ' ' + unit}</td></tr>`
+    ).join('') : '';
+    canvas.parentElement.hidden = !available || !window.Chart;
+    if (canvas.parentElement.hidden) return;
+    updateReportChart(canvas.id, {
+        type: 'bar',
+        data: { labels, datasets: [{ label: unit, data: values, backgroundColor: color, borderRadius: 3 }] },
+        options: {
+            animation: false, responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: '#cbd5e1', maxRotation: 0, maxTicksLimit: 6 }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: '#cbd5e1', precision: 0, maxTicksLimit: 5 }, grid: { color: '#ffffff18' } },
             },
-            options: { plugins: { legend: { display: false } }, scales: { r: { ticks: { display: false }, grid: { color: 'rgba(255,255,255,0.1)' }, angleLines: { color: 'rgba(255,255,255,0.1)' } } } },
-        });
-    }
-    const years = stats.pendingDistances ? [] : Object.keys(stats.yearlyDist).sort();
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    updateReportChart('chart-yearly', {
-        type: 'bar',
-        data: { labels: years, datasets: [{ label: 'km', data: years.map(y => Math.round(stats.yearlyDist[y])), backgroundColor: 'rgba(250,204,21,0.7)', borderRadius: 4 }] },
-        options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } },
-    });
-    updateReportChart('chart-monthly', {
-        type: 'bar',
-        data: { labels: months, datasets: [{ data: stats.monthlyCount, backgroundColor: stats.monthlyCount.map(value => 'rgba(56,189,248,' + Math.min(0.2 + value * 0.2, 1) + ')'), borderRadius: 4 }] },
-        options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8', font: { size: 9 } } }, y: { ticks: { color: '#94a3b8', stepSize: 1 } } } },
+        },
     });
 }
