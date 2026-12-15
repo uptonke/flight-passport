@@ -34,7 +34,7 @@ async function loadGlobalAirports() {
             airportDB = cached;
             applyManualAirportOverrides();
             renderAirportOptions();
-            return;
+            return true;
         }
     } catch (error) {
         console.warn('機場快取無法讀取', error);
@@ -54,8 +54,10 @@ async function loadGlobalAirports() {
         try { airportDB = { ...JSON.parse(localStorage.getItem('airportDB_cache_v1')), ...airportDB }; }
         catch (cacheError) { console.warn('舊機場快取無法讀取', cacheError); }
     }
+    const available = Object.keys(airportDB).length > 0;
     applyManualAirportOverrides();
     renderAirportOptions();
+    return available;
 }
 
 function getAirportSearchItems() {

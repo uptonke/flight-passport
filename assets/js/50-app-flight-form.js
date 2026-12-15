@@ -1,4 +1,3 @@
-const TURF_SCRIPT = 'https://unpkg.com/@turf/turf@6.5.0/turf.min.js';
 let airportDataReady = null;
 let airportDictionaryReady = false;
 let flightReadVersion = 0;

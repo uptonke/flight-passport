@@ -43,6 +43,7 @@ function escapeHtml(value) {
 }
 
 function showLoginError(message) {
+    document.getElementById('login-overlay').hidden = false;
     const error = document.getElementById('login-error');
     error.textContent = message;
     error.classList.remove('hidden');
@@ -56,6 +57,8 @@ async function checkAuth() {
         if (data.session) {
             hideLoginOverlay();
             initApp();
+        } else {
+            document.getElementById('login-overlay').hidden = false;
         }
     } catch (error) {
         showLoginError(error.message);

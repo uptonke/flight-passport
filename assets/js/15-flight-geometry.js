@@ -1,3 +1,5 @@
+const TURF_SCRIPT = 'https://unpkg.com/@turf/turf@6.5.0/turf.min.js';
+
 function isRoutePosition(position) {
     return Array.isArray(position) && Number.isFinite(position[0]) && Number.isFinite(position[1])
         && Math.abs(position[0]) <= 180 && Math.abs(position[1]) <= 90;
@@ -60,7 +62,7 @@ function getFlightRoute(flight) {
     const uploaded = routeParts(flight.route_geojson);
     if (uploaded.length) {
         const distance = turf.length(makeRouteFeature(uploaded));
-        if (distance > 0) return { parts: uploaded, distance };
+        if (distance > 0) return { parts: uploaded, distance, recorded: true };
     }
 
     const origin = airportDB[flight.origin_code]?.coords;
