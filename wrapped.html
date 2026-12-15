@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071929">
+    <title>飛行回顧 · Flight Wrapped</title>
+    <link rel="stylesheet" href="assets/css/wrapped.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="assets/js/00-bootstrap-auth.js"></script>
+    <script defer src="assets/js/10-airports-data.js"></script>
+    <script defer src="assets/js/15-flight-geometry.js"></script>
+    <script defer src="assets/js/18-flight-stats.js"></script>
+    <script defer src="assets/js/wrapped-map.js"></script>
+    <script defer src="assets/js/wrapped.js"></script>
+</head>
+<body>
+    <header>
+        <a class="brand" href="./" aria-label="返回 Flight Passport">
+            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+                <circle cx="14" cy="14" r="12" fill="none" stroke="currentColor"/>
+                <path fill="currentColor" d="M4 14 24 5 14 24 12 16Z"/>
+            </svg> Flight Passport
+        </a>
+        <select hidden id="year" aria-label="回顧年份"></select>
+    </header>
+    <div id="login-overlay" hidden>
+        <p id="login-error" role="status">請先登入 Flight Passport</p>
+        <a href="./">回到登入頁</a>
+    </div>
+    <div id="notice">
+        <noscript>請啟用 JavaScript 以讀取私人飛行紀錄。<style>#message { display: none }</style></noscript>
+        <p id="message" role="status">正在確認登入狀態…</p>
+        <button id="retry" hidden>重新載入</button>
+    </div>
+    <main hidden>
+        <section id="departure">
+            <div class="cover">
+                <div class="sky"></div>
+                <div class="title">
+                    <p class="label" id="edition"></p>
+                    <h1 lang="en">Flight<br><i>Wrapped</i></h1>
+                </div>
+                <img loading="lazy" class="jet" src="assets/wrapped/jet.webp" alt="" width="1500" height="500">
+                <div class="manifest">
+                    <span id="span"></span><span id="flown"></span>
+                </div>
+            </div>
+        </section>
+        <section id="routes">
+            <div class="atlas">
+                <div class="map-heading">
+                    <h2>航線回放 <i>Replay</i></h2>
+                    <span id="mapped"></span>
+                </div>
+                <svg id="chart" role="img" aria-label="依起飛順序繪製的航線圖，文字紀錄見下方飛行日誌"></svg>
+                <div class="player">
+                    <div class="readout">
+                        <div><strong id="pair"></strong><div id="detail"></div></div>
+                        <span id="sequence"></span>
+                    </div>
+                    <div id="controls">
+                        <button id="previous" aria-label="上一條航線">←</button>
+                        <input id="replay" type="range" min="1" aria-label="逐班回放航線">
+                        <button id="next" aria-label="下一條航線">→</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <article>
+            <section id="distance">
+                <h2>飛行里程 <i>Distance</i></h2>
+                <svg viewBox="-105 -105 210 210" fill="none" stroke="currentColor" stroke-width=".5" aria-hidden="true">
+                    <g transform="rotate(-23.4)">
+                        <circle r="99"/>
+                        <ellipse rx="78" ry="99"/>
+                        <ellipse rx="44" ry="99"/>
+                        <path d="M0 -99V99 M-99 0H99 M-92 -36H92 M-92 36H92 M-69 -71H69 M-69 71H69"/>
+                        <ellipse rx="99" ry="10" stroke="#b67316" stroke-width="2"/>
+                    </g>
+                </svg>
+                <p id="km" aria-hidden="true"></p>
+                <p id="total" class="sr-only"></p>
+                <p id="comparison"></p>
+                <p id="coverage"></p>
+                <p id="partial" hidden>部分航線資料無法載入。<button id="reload">重試</button></p>
+            </section>
+            <section class="spread">
+                <div>
+                    <h2>足跡 <i>Network</i></h2>
+                    <p id="network"></p>
+                    <div id="airports"></div>
+                </div>
+                <div id="fleet">
+                    <h2>機隊 <i>Fleet</i></h2>
+                    <div id="rankings"></div>
+                </div>
+            </section>
+            <section class="journal">
+                <h2>飛行日誌 <i>Logbook</i></h2>
+                <p id="longest"></p>
+                <ol id="history"></ol>
+                <button id="more">顯示更多航班</button>
+            </section>
+        </article>
+        <section class="arrival">
+            <div class="stamp">
+                <span>FLIGHT PASSPORT</span>
+                <b id="period"></b>
+                <span>✈ &nbsp; ARRIVED &nbsp; ✈</span>
+            </div>
+            <h2>平安抵達</h2>
+            <p id="summary"></p>
+            <a href="./">返回飛行紀錄</a>
+        </section>
+    </main>
+</body>
+</html>

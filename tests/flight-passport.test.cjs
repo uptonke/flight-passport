@@ -26,7 +26,7 @@ test('calculateStats uses the uploaded distance from the first render and keeps 
         distance: () => 2182,
         greatCircle: () => { throw new Error('Uploaded tracks should be used first'); },
     };
-    const app = loadScripts(['15-flight-geometry.js', '20-analytics-dashboard.js'], { turf, airportDB: {} });
+    const app = loadScripts(['15-flight-geometry.js', '18-flight-stats.js', '20-analytics-dashboard.js'], { turf, airportDB: {} });
     const flight = {
         id: 1, origin_code: 'TPE', dest_code: 'NRT', flight_date: '2026-01-10',
         route_geojson: { type: 'LineString', coordinates: [[121, 25], [132, 23], [140, 36]] },
@@ -136,7 +136,7 @@ test('update must confirm a written row and retries only known missing timing co
 
 test('report separates incomplete totals, true zero, and the existing all-flight average', () => {
     const elements = {};
-    const app = loadScripts(['20-analytics-dashboard.js'], {
+    const app = loadScripts(['18-flight-stats.js', '20-analytics-dashboard.js'], {
         airportDB: {}, isRoutePosition: () => false, currentYearFilter: '2026',
         document: { getElementById: id => elements[id] ??= { style: {}, addEventListener() {} } },
         getFlightRoute: f => ({ distance: f.id === 1 ? 200 : null, parts: [] }),
@@ -158,7 +158,7 @@ test('report separates incomplete totals, true zero, and the existing all-flight
 
 test('search keeps the original route and record identifiers', () => {
     const elements = {};
-    const app = loadScripts(['20-analytics-dashboard.js'], {
+    const app = loadScripts(['18-flight-stats.js', '20-analytics-dashboard.js'], {
         airlineDB: { CI: 'China Airlines' }, escapeHtml: String,
         document: { getElementById: id => elements[id] ??= { addEventListener() {} } },
     });
@@ -185,4 +185,39 @@ test('reduced motion defaults to static routes without scheduling frames', () =>
         requestAnimationFrame: () => assert.fail('static mode scheduled a frame'),
     });
     app.scheduleRouteAnimation();
+});
+
+test('Wrapped uses the dashboard selection and distinguishes tracked and estimated routes', () => {
+    const flightsState = [
+        { id: 1, flight_date: '2025-03-22', origin_code: 'TPE', dest_code: 'HND' },
+        { id: 2, flight_date: '2026-01-01', origin_code: 'HND', dest_code: 'TPE' },
+        { id: 3, flight_date: null },
+    ];
+    const app = loadScripts(['15-flight-geometry.js', '18-flight-stats.js'], {
+        flightsState, currentYearFilter: '2026',
+        airportDB: { TPE: { coords: [121, 25] }, HND: { coords: [140, 36] } },
+        flightTracks: new Map([[1, { type: 'LineString', coordinates: [[121, 25], [140, 36]] }], [2, null]]),
+        turf: { length: () => 2200, distance: () => 2100, greatCircle: () => null },
+    });
+    assert.equal(app.flightYears().join(), '2026,2025');
+    const annual = app.flightStatsForSelection();
+    assert.equal(annual.completedFlights, 1);
+    assert.equal(annual.totalKm, 2100);
+    assert.equal(annual.timeline[0].recordedTrack, false);
+    app.currentYearFilter = 'ALL';
+    const lifetime = app.flightStatsForSelection();
+    assert.equal(lifetime.pendingDistances, 1);
+    assert.equal(lifetime.completedFlights, 3);
+    assert.equal(lifetime.timeline.find(f => f.id === 1).recordedTrack, true);
+});
+
+test('Wrapped frames Pacific routes continuously and omits unavailable geometry', () => {
+    const app = loadScripts(['wrapped-map.js']);
+    assert.equal(app.wrappedProjection([]), null);
+    const projection = app.wrappedProjection([{ routeParts: [
+        [[179, 30], [180, 31]], [[-180, 31], [-179, 32]],
+    ] }]);
+    assert.equal(projection.x(180), projection.x(-180));
+    assert.equal(projection.x(-179) - projection.x(179), 2);
+    assert.equal(projection.viewBox, '177 -34 6 6');
 });
