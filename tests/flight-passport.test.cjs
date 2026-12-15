@@ -221,3 +221,42 @@ test('Wrapped frames Pacific routes continuously and omits unavailable geometry'
     assert.equal(projection.x(-179) - projection.x(179), 2);
     assert.equal(projection.viewBox, '177 -34 6 6');
 });
+
+test('night globe keeps the Pacific seam in front and skips gaps in uploaded tracks', () => {
+    const app = loadScripts(['wrapped-globe.js']);
+    const track = app.globeTrack({ routeParts: [
+        [[179, 30], [180, 30]], [[-180, 30], [-179, 30]],
+    ] });
+    const [a,b,c,d] = track.points;
+    assert.equal(a.t, 0);
+    assert.equal(d.t, 1);
+    assert.equal(b.t, c.t);
+    assert.equal(c.start, true);
+    assert.ok(track.extent < .02);
+    const start = app.globeTarget(track, 0);
+    const end = app.globeTarget(track, 1);
+    assert.ok(end.zoom > start.zoom);
+    assert.ok(Math.abs(end.lon - start.lon) < .02);
+    const m = app.globeCamera(end.lon, end.lat);
+    assert.ok(track.points.every(p => p.x*m[6] + p.y*m[7] + p.z*m[8] > .99));
+});
+
+test('display sampling preserves the first and last points without changing source coordinates', () => {
+    const app = loadScripts(['wrapped-globe.js']);
+    const part = Array.from({ length: 1002 }, (_, i) => [i/100, 30]);
+    const before = JSON.stringify(part);
+    const { points } = app.globeTrack({ routeParts: [part] });
+    assert.ok(points.length <= 451);
+    assert.equal(points[0].x, app.globePoint(part[0])[0]);
+    assert.equal(points.at(-1).x, app.globePoint(part.at(-1))[0]);
+    assert.equal(JSON.stringify(part), before);
+});
+
+test('Wrapped stories retain ties and ignore zero arrivals', () => {
+    const app = loadScripts(['wrapped.js'], {
+        addEventListener() {},
+        document: { getElementById: () => ({}), querySelector: () => ({}) },
+    });
+    assert.equal(app.leaders([['TPE', 0]]).length, 0);
+    assert.equal(app.leaders([['TPE', 4], ['TSA', 3], ['HND', 4]]).map(([code]) => code).join(), 'TPE,HND');
+});
