@@ -73,10 +73,10 @@ function addNightLights() {
 }
 
 window.toggleDashboard = function () {
-    if (window.innerWidth >= 768) return;
-    const content = document.getElementById('dash-content');
-    const collapsed = content.classList.toggle('hidden');
-    document.getElementById('dash-toggle-icon').style.transform = collapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+    const dashboard = document.getElementById('main-dashboard');
+    const expanded = dashboard.dataset.collapsed === 'true';
+    dashboard.dataset.collapsed = String(!expanded);
+    document.getElementById('dashboard-toggle').setAttribute('aria-expanded', String(expanded));
 };
 
 window.toggleProjection = function () {

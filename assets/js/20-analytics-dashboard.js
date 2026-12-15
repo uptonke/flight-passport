@@ -120,7 +120,7 @@ function triggerReactRender() {
     renderFilters();
     renderDashboard(lastFlightStats);
     renderFlightList(lastFlightStats.timeline);
-    if (!document.getElementById('passportModal').classList.contains('hidden')) renderChartsAndLists(lastFlightStats);
+    if (document.getElementById('passportModal').open) renderChartsAndLists(lastFlightStats);
     renderMapFeatures(lastFlightStats);
 }
 
@@ -131,20 +131,27 @@ function renderFilters() {
     });
 
     let html = `
-        <button onclick="filterByYear('ALL')" class="year-chip ${currentYearFilter === 'ALL' ? 'year-chip--active' : ''}">
+        <button type="button" data-year="ALL" onclick="filterByYear('ALL')" aria-pressed="${currentYearFilter === 'ALL'}" class="year-chip ${currentYearFilter === 'ALL' ? 'year-chip--active' : ''}">
             ALL
         </button>
     `;
 
     Array.from(years).sort().reverse().forEach(y => {
         html += `
-            <button onclick="filterByYear('${y}')" class="year-chip ${currentYearFilter === y ? 'year-chip--active' : ''}">
+            <button type="button" data-year="${y}" onclick="filterByYear('${y}')" aria-pressed="${currentYearFilter === y}" class="year-chip ${currentYearFilter === y ? 'year-chip--active' : ''}">
                 ${y}
             </button>
         `;
     });
 
-    document.getElementById('year-filters').innerHTML = html;
+    const filters = document.getElementById('year-filters');
+    const scrollLeft = filters.scrollLeft;
+    const focusedYear = filters.contains(document.activeElement) ? document.activeElement.dataset.year : undefined;
+    filters.innerHTML = html;
+    filters.scrollLeft = scrollLeft;
+    if (focusedYear) {
+        [...filters.children].find(button => button.dataset.year === focusedYear)?.focus({ preventScroll: true });
+    }
 }
 window.filterByYear = (year) => {
     currentYearFilter = year;
@@ -170,7 +177,7 @@ function renderDashboard(stats) {
     setTxt('pp-long-dist', '--');
 
     if (distanceReady && Number.isFinite(stats.longest.dist)) {
-        setTxt('sb-long-route', `${stats.longest.route} (${Math.round(stats.longest.dist)}km)`);
+        setTxt('sb-long-route', `${stats.longest.route} (${Math.round(stats.longest.dist).toLocaleString()} km)`);
         if (document.getElementById('pp-short-route')) setTxt('pp-short-route', stats.shortest.route);
         if (document.getElementById('pp-short-dist')) setTxt('pp-short-dist', `${Math.round(stats.shortest.dist).toLocaleString()} km`);
         if (document.getElementById('pp-long-route')) setTxt('pp-long-route', stats.longest.route);
@@ -211,27 +218,32 @@ function renderFlightList(timeline) {
     document.getElementById('recent-log-count').textContent = timeline.length + ' logs';
     document.getElementById('flight-list').innerHTML = timeline.map((f, i) => {
         const logo = getAirlineLogoUrl(f.airline);
-        const display = logo
-            ? '<img src="' + logo + '" alt="" loading="lazy" class="w-6 h-6 rounded-full object-contain bg-white/5 p-0.5 shrink-0">'
-            : escapeHtml(f.airline);
-        const distance = f.distance == null ? '—' : Math.round(f.distance) + ' km';
+        const logoImage = logo ? '<img src="' + logo + '" alt="" loading="lazy" onerror="this.remove()">' : '';
+        const route = escapeHtml(f.origin_code) + ' ✈ ' + escapeHtml(f.dest_code);
+        const caption = escapeHtml([f.airline, f.flight_number].filter(Boolean).join(' '));
+        const distance = f.distance == null ? '—' : Math.round(f.distance).toLocaleString() + ' km';
+        const details = [escapeHtml(f.flight_date), formatTimeString(f.flight_hours), distance].filter(Boolean).join(' · ');
         return `
-            <div class="flight-card bg-white/5 p-3 rounded-xl mb-2 flex items-center gap-3 cursor-pointer" data-route="r-${i}">
-                ${display}
-                <div class="flex-1 min-w-0">
-                    <div class="flex justify-between items-center mb-0.5">
-                        <span class="font-bold truncate">${escapeHtml(f.origin_code)} ✈️ ${escapeHtml(f.dest_code)}</span>
-                        <div class="flex items-center gap-1 shrink-0 ml-2">
-                            <span class="text-[10px] px-2 py-0.5 rounded-full border border-red-500/30 bg-red-500/10 text-red-300 font-bold mr-1">ID: ${escapeHtml(f.id)}</span>
-                            <span class="text-[10px] px-2 py-0.5 rounded-full border border-white/20 text-gray-300 mr-1">${escapeHtml(f.flight_date?.slice(0, 4))}</span>
-                            <button type="button" data-edit-flight="${escapeHtml(f.id)}" aria-label="編輯航班" class="opacity-50 hover:opacity-100 text-xs ml-1">✏️</button>
-                            <button type="button" data-delete-flight="${escapeHtml(f.id)}" aria-label="刪除航班" class="opacity-50 hover:opacity-100 text-xs ml-1">🗑️</button>
-                        </div>
+            <article class="flight-card bg-white/5 rounded-xl cursor-pointer" data-route="r-${i}">
+                <div class="flight-card-top">
+                    <button type="button" class="flight-route-button">
+                        <span class="flight-airline-logo" aria-hidden="true">${escapeHtml(f.airline?.slice(0, 3) || '✈')}${logoImage}</span>
+                        <span class="flight-route-details">
+                            <span class="flight-airports">${route}</span>
+                            <span class="flight-departure" title="${caption}">${caption}</span>
+                        </span>
+                    </button>
+                    <div class="flight-actions">
+                        <button type="button" class="flight-action" data-edit-flight="${escapeHtml(f.id)}" aria-label="編輯航班" title="編輯航班">✏️</button>
+                        <button type="button" class="flight-action" data-delete-flight="${escapeHtml(f.id)}" aria-label="刪除航班" title="刪除航班">🗑️</button>
                     </div>
-                    <div class="text-[10px] text-gray-400 truncate">${escapeHtml([f.airline, f.flight_number].filter(Boolean).join(' '))} · ${formatTimeString(f.flight_hours)} · ${distance}</div>
                 </div>
-            </div>`;
-    }).join('');
+                <div class="flight-card-meta">
+                    <span>${details}</span>
+                    <span class="px-2 py-0.5 rounded-full border border-white/10 bg-white/5">ID ${escapeHtml(f.id)}</span>
+                </div>
+            </article>`;
+    }).reverse().join('');
 }
 
 document.getElementById('flight-list').addEventListener('click', event => {
