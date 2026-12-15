@@ -13,7 +13,7 @@ async function loadPassportCharts() {
         }
     }
     status.classList.add('hidden');
-    if (lastFlightStats && !document.getElementById('passportModal').classList.contains('hidden')) {
+    if (lastFlightStats && document.getElementById('passportModal').open) {
         renderChartsAndLists(lastFlightStats);
     }
 }
@@ -76,7 +76,7 @@ function renderChartsAndLists(stats) {
             const logo = id.startsWith('airlines') ? getAirlineLogoUrl(key) : null;
             const name = id.startsWith('airlines') ? airlineDB[key] : id === 'airports' ? airportDB[key]?.city : null;
             return `<div class="flex items-center text-sm">
-                ${logo ? '<img src="' + logo + '" alt="" loading="lazy" class="w-6 h-6 rounded-full bg-white/5 p-1 mr-3 shrink-0">' : ''}
+                ${logo ? '<img src="' + logo + '" alt="" loading="lazy" onerror="this.remove()" class="w-6 h-6 rounded-full bg-white/5 p-1 mr-3 shrink-0">' : ''}
                 <div class="w-32 sm:w-48 font-bold truncate pr-2">${escapeHtml([key, name].filter(Boolean).join(' '))}</div>
                 <div class="flex-1 min-w-0"><div class="${color} h-6 rounded-r-md flex items-center px-2 text-xs font-bold" style="width:${value / maximum * 100}%">${value}</div></div>
             </div>`;

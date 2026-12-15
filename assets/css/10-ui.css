@@ -18,9 +18,16 @@ details[open] > summary {
 }
 
 @media (max-width: 767px) {
+    #flight-tools {
+        position: static;
+    }
+
     .tools-dropdown {
+        top: 100%;
         width: 220px;
         min-width: 220px;
+        max-height: 65vh;
+        overflow-y: auto;
     }
 }
 html {
@@ -28,14 +35,28 @@ html {
 }
 
 .passport-nav {
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px;
+    background: #17181d;
+}
+
+.passport-nav-links {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
 }
 
 .passport-nav-link {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 4px;
+    min-height: 36px;
     padding: 8px 14px;
     border-radius: 999px;
     font-size: 12px;
@@ -53,9 +74,40 @@ html {
     border-color: rgba(255,255,255,0.14);
 }
 
-.scroll-mt-28 {
-    scroll-margin-top: 110px;
+.passport-section-title {
+    margin-bottom: 1rem;
+    font-size: 1.5rem;
+    font-weight: 900;
+    scroll-margin-top: 112px;
 }
+
+@media (max-width: 767px) {
+    .passport-nav {
+        gap: 4px;
+        padding: 6px;
+    }
+
+    .passport-nav-links {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+    }
+
+    .passport-nav-link {
+        min-height: 40px;
+        padding: 4px 1px;
+        white-space: nowrap;
+    }
+
+    .passport-nav-english {
+        display: none;
+    }
+
+    .passport-section-title {
+        scroll-margin-top: 90px;
+    }
+}
+
 .year-chip {
     padding: 6px 12px;
     border-radius: 999px;

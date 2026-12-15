@@ -9,7 +9,6 @@ function initApp() {
     isAppInitialized = true;
     document.getElementById('ui-header').classList.remove('opacity-0');
     document.getElementById('main-dashboard').classList.remove('opacity-0', 'translate-y-10');
-    if (window.innerWidth < 768) window.toggleDashboard();
     airportDataReady = loadGlobalAirports().then(() => { airportDictionaryReady = true; });
     void initializeMap();
     void reloadFlights();
@@ -82,11 +81,20 @@ async function refreshFlightView() {
 window.toggleModal = function (id) {
     const modal = document.getElementById(id);
     if (id === 'addFlightModal' && document.getElementById('submitBtn').disabled) return;
-    if (!modal.classList.toggle('hidden') && id === 'passportModal') {
+    if (modal.open) {
+        modal.close();
+        return;
+    }
+    modal.showModal();
+    if (id === 'passportModal') {
         if (lastFlightStats) renderChartsAndLists(lastFlightStats);
         void loadPassportCharts();
     }
 };
+
+document.getElementById('addFlightModal').addEventListener('cancel', event => {
+    if (document.getElementById('submitBtn').disabled) event.preventDefault();
+});
 
 const timingControls = {
     flight_date: 'inp-date', arrival_date: 'inp-arrival-date',
@@ -223,9 +231,11 @@ function openFlightForm(flight) {
     document.getElementById('track-engineering-panel').open = false;
     document.getElementById('flight-advanced-fields').open = false;
     document.getElementById('submitBtn').textContent = flight ? '更新 Update' : '儲存 Save';
-    modal.querySelector('h2').textContent = flight ? '編輯航班 Edit Flight' : '新增航班 Add Flight';
+    document.getElementById('flight-form-title').textContent = flight ? '編輯航班 Edit Flight' : '新增航班 Add Flight';
     showFlightError('');
-    modal.classList.remove('hidden');
+    hideAirportMenus();
+    modal.showModal();
+    modal.querySelector('.modal-panel').scrollTop = 0;
 }
 
 window.openAddModal = () => openFlightForm(null);
@@ -290,7 +300,7 @@ window.submitFlight = async event => {
         flightsState = id == null
             ? [...flightsState, flight]
             : flightsState.map(row => row.id === flight.id ? flight : row);
-        document.getElementById('addFlightModal').classList.add('hidden');
+        document.getElementById('addFlightModal').close();
         void refreshFlightView();
         const message = omittedTimingFields.length ? '航班已儲存，部分時區欄位未支援' : '航班已儲存';
         await reloadFlights({ preserveTracks: true, message });
