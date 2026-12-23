@@ -92,7 +92,7 @@
 }
 
 .stat-card-label {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     color: var(--text-secondary);
@@ -118,14 +118,14 @@
 }
 
 .stat-card-unit {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-secondary);
     font-weight: 700;
 }
 
 .stat-card-sub {
     margin-top: 4px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-secondary);
 }
 
@@ -182,7 +182,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--text-secondary);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
 }
 
 .flight-airline-logo {
@@ -232,7 +232,7 @@
     align-items: center;
     gap: 4px;
     color: var(--text-secondary);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
 }
 .icon-action-btn {
     opacity: 0.5;

@@ -200,16 +200,16 @@ function showAirportHistory(event) {
     const top = Object.entries(counts?.routes || {}).sort((a, b) => b[1] - a[1])[0];
     const topRoute = top ? escapeHtml(code + ' ⇄ ' + top[0]) + ' (' + top[1] + '次)' : '—';
     const history = (stats.airportFlightsInfo[code] || []).map(entry =>
-        '<div class="text-[10px] text-gray-300 border-b border-white/10 py-1">' + escapeHtml(entry) + '</div>'
+        '<div class="text-xs text-gray-300 border-b border-white/10 py-1">' + escapeHtml(entry) + '</div>'
     ).join('');
 
     airportPopup?.remove();
     airportPopup = new mapboxgl.Popup({ closeButton: false }).setLngLat(feature.geometry.coordinates).setHTML(`
         <div class="min-w-[220px]">
-            <div class="flex justify-between items-start mb-2"><div><strong class="text-xl font-black">${escapeHtml(code)}</strong><div class="text-xs text-gray-400">${escapeHtml(name)}</div></div><div class="bg-sky-500/20 text-sky-400 px-2 py-1 rounded text-[10px] font-bold">TOP ${counts?.rank ?? '—'}</div></div>
-            <div class="grid grid-cols-2 gap-2 mb-3 bg-black/30 p-2 rounded-lg text-center"><div><div class="text-[9px] text-gray-500">出發 Dep</div><div class="font-bold text-base">${counts?.dep ?? 0}</div></div><div class="border-l border-white/10"><div class="text-[9px] text-gray-500">抵達 Arr</div><div class="font-bold text-base">${counts?.arr ?? 0}</div></div></div>
-            <div class="mb-3"><div class="text-[9px] text-gray-500">最常飛航線 Top Route</div><div class="text-xs font-bold text-[#facc15]">${topRoute}</div></div>
-            <div class="text-[10px] font-bold text-gray-400 border-b border-white/20 pb-1 mb-1">歷史航班 History</div>
+            <div class="flex justify-between items-start mb-2"><div><strong class="text-xl font-black">${escapeHtml(code)}</strong><div class="text-xs text-gray-300">${escapeHtml(name)}</div></div><div class="bg-sky-500/20 text-sky-300 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">TOP ${counts?.rank ?? '—'}</div></div>
+            <div class="grid grid-cols-2 gap-2 mb-3 bg-black/30 p-2 rounded-lg text-center"><div><div class="text-xs text-gray-300">出發 Dep</div><div class="font-bold text-base">${counts?.dep ?? 0}</div></div><div class="border-l border-white/10"><div class="text-xs text-gray-300">抵達 Arr</div><div class="font-bold text-base">${counts?.arr ?? 0}</div></div></div>
+            <div class="mb-3"><div class="text-xs text-gray-300">最常飛航線 Top Route</div><div class="text-xs font-bold text-[#facc15]">${topRoute}</div></div>
+            <div class="text-xs font-bold text-gray-300 border-b border-white/20 pb-1 mb-1">歷史航班 History</div>
             <div class="max-h-32 overflow-y-auto pr-1">${history}</div>
         </div>`).addTo(map);
 }

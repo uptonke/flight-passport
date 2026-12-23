@@ -51,8 +51,8 @@
         </div>
 
         <details id="flight-tools" class="relative shrink-0">
-            <summary class="glass-panel px-3 py-2 md:px-5 md:py-4 rounded-xl md:rounded-2xl cursor-pointer text-sm md:text-base font-bold text-gray-200 list-none shadow-lg hover:bg-white/10 transition-all whitespace-nowrap">
-                工具 <span class="hidden sm:inline">Tools</span>
+            <summary class="glass-panel min-h-11 flex items-center px-3 py-2 md:px-5 md:py-4 rounded-xl md:rounded-2xl cursor-pointer text-sm md:text-base font-bold text-gray-200 list-none shadow-lg hover:bg-white/10 transition-all whitespace-nowrap">
+                工具 <span class="hidden sm:inline">&nbsp;Tools</span>
             </summary>
 
             <div class="tools-dropdown absolute left-0 mt-2 w-[260px] glass-panel rounded-2xl p-3 shadow-2xl border border-white/10 z-20">
@@ -107,7 +107,7 @@
             <div class="flex items-center justify-between gap-3 mb-2 shrink-0">
                 <h3 class="text-xs text-gray-300 uppercase font-bold">航班紀錄</h3>
                 <button type="button" id="search-toggle" class="text-sm font-bold text-sky-300 px-2 -my-2 min-h-11" aria-controls="flight-search-panel" aria-expanded="false">搜尋</button>
-                <div id="recent-log-count" role="status" class="text-[11px] text-gray-400 bg-white/5 border border-white/10 rounded-full px-2.5 py-1">0 logs</div>
+                <div id="recent-log-count" role="status" class="text-xs text-gray-300 bg-white/5 border border-white/10 rounded-full px-2.5 py-1">0 logs</div>
             </div>
             <div id="flight-search-panel" class="hidden mb-2 shrink-0">
                 <label for="flight-search" class="block text-xs mb-1">只搜尋清單，地圖與報表維持年份篩選</label>
@@ -290,16 +290,16 @@
                 <div>
                     <label for="inp-origin" class="block text-xs text-gray-400 mb-1">出發地 Origin</label>
                     <div class="relative">
-                        <input type="text" id="inp-origin" list="iata-list" required autocomplete="off" class="w-full bg-white/10 border border-white/10 rounded-lg px-3 py-2 uppercase pr-10" maxlength="3" placeholder="輸入或選擇 IATA">
-                        <button type="button" class="airport-menu-toggle absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-sky-400 text-sm" data-target-input="inp-origin" data-target-menu="origin-airport-menu" aria-label="選擇出發地機場">▾</button>
+                        <input type="text" id="inp-origin" list="iata-list" required autocomplete="off" class="w-full min-h-11 bg-white/10 border border-white/10 rounded-lg px-3 py-2 uppercase pr-11" maxlength="3" placeholder="輸入或選擇 IATA">
+                        <button type="button" class="airport-menu-toggle absolute right-0 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center text-gray-400 hover:text-sky-400 text-sm" data-target-input="inp-origin" data-target-menu="origin-airport-menu" aria-label="選擇出發地機場">▾</button>
                         <div id="origin-airport-menu" class="airport-menu hidden absolute z-[9999] mt-1 w-full max-h-64 overflow-y-auto bg-[#1e1e20] border border-white/20 rounded-xl shadow-2xl"></div>
                     </div>
                 </div>
                 <div>
                     <label for="inp-dest" class="block text-xs text-gray-400 mb-1">目的地 Dest</label>
                     <div class="relative">
-                        <input type="text" id="inp-dest" list="iata-list" required autocomplete="off" class="w-full bg-white/10 border border-white/10 rounded-lg px-3 py-2 uppercase pr-10" maxlength="3" placeholder="輸入或選擇 IATA">
-                        <button type="button" class="airport-menu-toggle absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-sky-400 text-sm" data-target-input="inp-dest" data-target-menu="dest-airport-menu" aria-label="選擇目的地機場">▾</button>
+                        <input type="text" id="inp-dest" list="iata-list" required autocomplete="off" class="w-full min-h-11 bg-white/10 border border-white/10 rounded-lg px-3 py-2 uppercase pr-11" maxlength="3" placeholder="輸入或選擇 IATA">
+                        <button type="button" class="airport-menu-toggle absolute right-0 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center text-gray-400 hover:text-sky-400 text-sm" data-target-input="inp-dest" data-target-menu="dest-airport-menu" aria-label="選擇目的地機場">▾</button>
                         <div id="dest-airport-menu" class="airport-menu hidden absolute z-[9999] mt-1 w-full max-h-64 overflow-y-auto bg-[#1e1e20] border border-white/20 rounded-xl shadow-2xl"></div>
                     </div>
                 </div>
@@ -345,7 +345,7 @@
 
     <div class="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
         <div class="mb-4">
-            <div class="text-[11px] uppercase tracking-[0.18em] text-sky-400 font-bold">Flight</div>
+            <div class="text-xs uppercase tracking-[0.18em] text-sky-400 font-bold">Flight</div>
             <div class="text-base md:text-lg font-bold mt-1">航班資訊 Flight Details</div>
         </div>
 
@@ -385,7 +385,7 @@
 
     <div class="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
         <div class="mb-4">
-            <div class="text-[11px] uppercase tracking-[0.18em] text-sky-400 font-bold">Seat</div>
+            <div class="text-xs uppercase tracking-[0.18em] text-sky-400 font-bold">Seat</div>
             <div class="text-base md:text-lg font-bold mt-1">座位與偏好 Seat & Preference</div>
         </div>
 

@@ -113,9 +113,9 @@ function showAirportMenu(inputId, menuId) {
         menu.innerHTML = '<div class="px-3 py-2 text-xs text-gray-500">找不到機場代碼</div>';
     } else {
         menu.innerHTML = items.map(a => `
-            <button type="button" class="airport-menu-item w-full text-left px-3 py-2 hover:bg-sky-500/20 border-b border-white/5 last:border-b-0" data-code="${escapeHtml(a.code)}">
+            <button type="button" class="airport-menu-item w-full min-h-11 text-left px-3 py-2 hover:bg-sky-500/20 border-b border-white/5 last:border-b-0" data-code="${escapeHtml(a.code)}">
                 <div class="text-sm font-black tracking-widest text-white">${escapeHtml(a.code)}</div>
-                <div class="text-[11px] text-gray-400 truncate">${escapeHtml([a.name, a.city, a.country].filter(Boolean).join(' · '))}</div>
+                <div class="text-xs text-gray-400 truncate">${escapeHtml([a.name, a.city, a.country].filter(Boolean).join(' · '))}</div>
             </button>
         `).join('');
     }

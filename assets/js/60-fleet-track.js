@@ -63,10 +63,10 @@ function startFleetRadar() {
             fleetPopup = new mapboxgl.Popup({ closeButton: false }).setLngLat(plane.marker.getLngLat()).setHTML(`
                 <div class="min-w-[150px]">
                     <div class="font-black text-lg text-sky-400">${escapeHtml(flight.airline)} ${escapeHtml(flight.flight_number)}</div>
-                    <div class="text-[10px] text-gray-400 border-b border-white/10 pb-1 mb-2">${escapeHtml(flight.flight_date)}</div>
+                    <div class="text-xs text-gray-300 border-b border-white/10 pb-1 mb-2">${escapeHtml(flight.flight_date)}</div>
                     <div class="grid grid-cols-2 gap-2 text-xs font-bold">
-                        <div class="text-gray-500">Route</div><div class="text-right text-white">${escapeHtml(flight.origin_code)} ✈️ ${escapeHtml(flight.dest_code)}</div>
-                        <div class="text-gray-500">Distance</div><div class="text-right text-white">${Math.round(route.distance)} km</div>
+                        <div class="text-gray-300">Route</div><div class="text-right text-white">${escapeHtml(flight.origin_code)} ✈️ ${escapeHtml(flight.dest_code)}</div>
+                        <div class="text-gray-300">Distance</div><div class="text-right text-white">${Math.round(route.distance)} km</div>
                     </div>
                 </div>`).addTo(map);
             highlightRoute(null);
