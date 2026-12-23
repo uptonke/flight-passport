@@ -121,13 +121,13 @@
     </div>
 
     <dialog id="passportModal" aria-labelledby="passport-title" class="app-dialog bg-black/90 backdrop-blur-xl justify-center p-4">
-        <div class="flighty-panel modal-panel p-5 md:py-10 md:px-12 rounded-3xl md:rounded-[40px] w-full max-w-6xl shadow-2xl my-auto relative border border-white/10">
-            <h2 id="passport-title" class="text-2xl md:text-3xl font-black tracking-tight mb-4 md:mb-6">我的飛行紀錄 <span class="passport-nav-english">My flight logs</span></h2>
+        <div class="flighty-panel modal-panel px-5 pb-5 pt-0 md:px-12 md:pb-10 md:pt-0 rounded-3xl md:rounded-[40px] w-full max-w-6xl shadow-2xl my-auto relative border border-white/10">
+            <h2 id="passport-title" class="pt-5 md:pt-10 text-2xl md:text-3xl font-black tracking-tight mb-4 md:mb-6">我的飛行紀錄 <span class="passport-nav-english">My flight logs</span></h2>
             <p id="report-scope" class="text-sky-300 font-bold text-sm mb-1"></p>
             <p id="report-coverage" role="status" class="text-sm text-gray-300 mb-4"></p>
             <div id="report-chart-status" class="hidden text-xs text-gray-400 mb-3" role="status"></div>
 
-            <div class="passport-nav glass-panel rounded-2xl sticky top-0 z-20 mb-6 md:mb-8">
+            <div class="passport-nav rounded-b-2xl sticky top-0 z-20 mb-6 md:mb-8">
                 <nav class="passport-nav-links" aria-label="飛行報表章節">
                     <a href="#passport-overview" class="passport-nav-link">總覽<span class="passport-nav-english"> Overview</span></a>
                     <a href="#passport-trends" class="passport-nav-link">趨勢<span class="passport-nav-english"> Trends</span></a>
@@ -274,11 +274,12 @@
     </dialog>
 
     <dialog id="addFlightModal" aria-labelledby="flight-form-title" class="app-dialog bg-black/60 backdrop-blur-sm items-center justify-center p-4">
-        <div class="glass-panel modal-panel p-4 md:p-8 rounded-2xl md:rounded-3xl w-full max-w-md border border-white/20 overflow-y-auto max-h-[90vh]">
-            <div class="flight-form-header flex justify-between items-center gap-2 mb-4 md:mb-6 border-b border-white/10 pb-2">
+        <div class="glass-panel modal-panel rounded-2xl md:rounded-3xl w-full max-w-md border border-white/20 flex flex-col overflow-hidden max-h-[90vh]">
+            <div class="flight-form-header flex justify-between items-center gap-2 px-4 pt-4 pb-3 md:px-8 md:pt-6 md:pb-3 border-b border-white/10">
                 <h2 id="flight-form-title" class="text-xl md:text-2xl font-bold">新增航班 Add Flight</h2>
                 <button type="button" id="close-flight-modal" class="modal-close" aria-label="關閉航班表單" onclick="toggleModal('addFlightModal')" autofocus>&times;</button>
             </div>
+            <div class="flex-1 min-h-0 overflow-y-auto p-4 md:p-8">
             <form id="flightForm" class="space-y-5 md:space-y-6" onsubmit="submitFlight(event)">
     <div class="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-5">
         <div class="mb-4">
@@ -290,7 +291,7 @@
                 <div>
                     <label for="inp-origin" class="block text-xs text-gray-400 mb-1">出發地 Origin</label>
                     <div class="relative">
-                        <input type="text" id="inp-origin" list="iata-list" required autocomplete="off" class="w-full min-h-11 bg-white/10 border border-white/10 rounded-lg px-3 py-2 uppercase pr-11" maxlength="3" placeholder="輸入或選擇 IATA">
+                        <input type="text" id="inp-origin" list="iata-list" required autocomplete="off" class="w-full min-h-11 bg-white/10 border border-white/10 rounded-lg px-3 py-2 uppercase pr-11" maxlength="3" placeholder="IATA 代碼">
                         <button type="button" class="airport-menu-toggle absolute right-0 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center text-gray-400 hover:text-sky-400 text-sm" data-target-input="inp-origin" data-target-menu="origin-airport-menu" aria-label="選擇出發地機場">▾</button>
                         <div id="origin-airport-menu" class="airport-menu hidden absolute z-[9999] mt-1 w-full max-h-64 overflow-y-auto bg-[#1e1e20] border border-white/20 rounded-xl shadow-2xl"></div>
                     </div>
@@ -298,7 +299,7 @@
                 <div>
                     <label for="inp-dest" class="block text-xs text-gray-400 mb-1">目的地 Dest</label>
                     <div class="relative">
-                        <input type="text" id="inp-dest" list="iata-list" required autocomplete="off" class="w-full min-h-11 bg-white/10 border border-white/10 rounded-lg px-3 py-2 uppercase pr-11" maxlength="3" placeholder="輸入或選擇 IATA">
+                        <input type="text" id="inp-dest" list="iata-list" required autocomplete="off" class="w-full min-h-11 bg-white/10 border border-white/10 rounded-lg px-3 py-2 uppercase pr-11" maxlength="3" placeholder="IATA 代碼">
                         <button type="button" class="airport-menu-toggle absolute right-0 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center text-gray-400 hover:text-sky-400 text-sm" data-target-input="inp-dest" data-target-menu="dest-airport-menu" aria-label="選擇目的地機場">▾</button>
                         <div id="dest-airport-menu" class="airport-menu hidden absolute z-[9999] mt-1 w-full max-h-64 overflow-y-auto bg-[#1e1e20] border border-white/20 rounded-xl shadow-2xl"></div>
                     </div>
@@ -330,11 +331,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
                 <div>
                     <label for="inp-origin-utc-offset" class="block text-xs text-gray-400 mb-1">出發地時區 Origin UTC</label>
-                    <input type="number" id="inp-origin-utc-offset" min="-12" max="14" step="any" class="w-full bg-[#1e1e20] border border-white/10 rounded-lg px-3 py-2 text-white" placeholder="例如：+8">
+                    <input type="number" id="inp-origin-utc-offset" min="-12" max="14" step="any" class="w-full bg-[#1e1e20] border border-white/10 rounded-lg px-3 py-2 text-white" placeholder="例：+8">
                 </div>
                 <div>
                     <label for="inp-dest-utc-offset" class="block text-xs text-gray-400 mb-1">目的地時區 Dest UTC</label>
-                    <input type="number" id="inp-dest-utc-offset" min="-12" max="14" step="any" class="w-full bg-[#1e1e20] border border-white/10 rounded-lg px-3 py-2 text-white" placeholder="例如：+1 / +2 / -8">
+                    <input type="number" id="inp-dest-utc-offset" min="-12" max="14" step="any" class="w-full bg-[#1e1e20] border border-white/10 rounded-lg px-3 py-2 text-white" placeholder="例：+1 / -8">
                 </div>
             </div>
             <div class="text-xs text-gray-400 -mt-2">時差依機場當地日期與時間帶入，可手動調整。跨日航班請填抵達地的當地日期。</div>
@@ -442,6 +443,7 @@
         </div>
     </div>
 </details>
+            </div>
         </div>
     </dialog>
 

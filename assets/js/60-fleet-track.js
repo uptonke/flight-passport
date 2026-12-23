@@ -57,7 +57,15 @@ function startFleetRadar() {
         plane.duration = (route.distance / 850 + 0.5) * TIME_SCALE;
         plane.progress = Math.random();
         fleetPlanes.push(plane);
-        plane.marker.getElement().addEventListener('click', event => {
+        const markerEl = plane.marker.getElement();
+        markerEl.style.width = '44px';
+        markerEl.style.height = '44px';
+        markerEl.style.display = 'grid';
+        markerEl.style.placeItems = 'center';
+        markerEl.style.cursor = 'pointer';
+        markerEl.setAttribute('role', 'button');
+        markerEl.setAttribute('aria-label', `查看航班 ${flight.airline || ''} ${flight.flight_number || ''} ${flight.origin_code || ''} 到 ${flight.dest_code || ''}`.trim());
+        markerEl.addEventListener('click', event => {
             event.stopPropagation();
             fleetPopup?.remove();
             fleetPopup = new mapboxgl.Popup({ closeButton: false }).setLngLat(plane.marker.getLngLat()).setHTML(`
