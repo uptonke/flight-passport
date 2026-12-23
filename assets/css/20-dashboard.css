@@ -10,11 +10,34 @@
 }
 
 #year-filters {
-    overflow-x: auto;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
 #year-filters .year-chip {
     flex: 0 0 auto;
+}
+
+#dashboard-toggle {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: #16181f;
+    background-image: none;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px 10px 0 0;
+    padding: 8px 10px;
+    color: #ffffff;
+}
+
+#dashboard-toggle:hover,
+#dashboard-toggle:focus-visible {
+    background-color: #1f222c;
+}
+
+#dashboard-toggle #dash-toggle-icon {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
 }
 
 #dashboard-toggle[aria-expanded='true'] #dash-toggle-icon {
